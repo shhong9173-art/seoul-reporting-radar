@@ -331,7 +331,9 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
         # (포스코 새 공사 23건 대부분 '적용일 미확인 · 가입자 ?명'). 새 공사·새 사업장 상세는 이번 실행에만 읽을 수 있고
         # (다음 실행엔 이미 본 현장이라 다시 안 잡힌다), 이미 아는 사업장 상세는 다음 실행·지난 달 채우기가 이어 받는다.
         # 그래서 새 자사 사업장 → 새 공사 현장 → 이미 아는 사업장 순서로 읽는다.
-        site_fail = [0]
+        # 12-23 운영: 자사 사업장 상세 1곳 실패·시간 한도가 '국민연금 사업장(출입처 검색)' 칸 오류로 붙어, 검색을 다 읽은 실행도
+        # 수집 상태에 '4회 연속 실패, 15:50부터'로 떴다(19:07 실행: 검색 전부 읽음, 상세 1곳만 실패) — 상세는 칸을 따로 둔다
+        site_fail = [0, False]
 
         def read_sites(sids, room):
             for sid in sids:
@@ -339,8 +341,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 if latest in s["history"]:
                     continue
                 if left() < room:
-                    if "시간 한도 — 자사 사업장 상세 일부는 다음 실행에서" not in errors:
-                        errors.append("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서")
+                    site_fail[1] = True
                     return
                 try:
                     _, d = api.call("getDetailInfoSearchV2", {"seq": s["seqs"][latest]}, rows=1)
@@ -368,8 +369,16 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
             d0 = d[0] if d else {}
             r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
         read_sites([sid for sid in sorted(seen_now) if not sites[sid].get("_new")], 90)
+        left_sites = sum(1 for sid in seen_now if latest not in sites[sid]["history"])
         if site_fail[0]:
-            errors.append(f"자사 사업장 상세 {site_fail[0]}곳 실패")
+            detail_check = {"source": "국민연금 사업장(자사 사업장 상세)", "status": "partial", "returned": len(seen_now) - left_sites,
+                            "error": f"자사 사업장 상세 {site_fail[0]}곳 실패" + (" · 시간 한도 — 남은 곳은 다음 실행에서" if site_fail[1] else "")}
+        elif site_fail[1]:
+            # 시간 한도로 남긴 것은 실패가 아니다(다음 실행·지난 달 채우기가 이어 받음) — 오류 없이 남은 수(pending)만 적는다
+            detail_check = {"source": "국민연금 사업장(자사 사업장 상세)", "status": "partial", "returned": len(seen_now) - left_sites,
+                            "pending": left_sites, "note": "시간 한도 — 자사 사업장 상세 일부는 다음 실행에서"}
+        else:
+            detail_check = None
 
         if not first:
             for sid in sorted(seen_now):
@@ -430,6 +439,8 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
             s.pop("_was", None)
         checks.append({"source": "국민연금 사업장(출입처 검색)", "status": "ok" if not failed_terms else ("partial" if scanned_companies else "failed"),
                        "returned": len(seen_now), **({"error": "; ".join(failed_terms[:5])} if failed_terms else {})})
+        if detail_check:
+            checks.append(detail_check)
         # 검색을 다 읽었으면 완료(자사 사업장 상세가 시간 한도로 남으면 아래 채우기가 이어 받는다 — 검색을 되풀이하지 않는다)
         scan_status = "complete" if not failed_terms else "partial"
     else:
@@ -480,11 +491,10 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
             if ev:
                 tier, kind, text = ev
                 emit(f"wf:delta:{s['id']}:{month}", kind, tier, s["company"], month, text, siteId=s["id"])
-    checks.append({"source": "국민연금 사업장(지난 12개월 채우기)", "status": "ok", "returned": filled,
-                   "pending": sum(1 for s in sites.values() if s.get("backfilledMonth") != month)})
-    if errors:
-        checks[0] = {**checks[0], "status": "partial" if checks[0]["status"] == "ok" else checks[0]["status"],
-                     "error": "; ".join(([checks[0]["error"]] if checks[0].get("error") else []) + errors)[:400]}
+    # 12-23: 채우기 오류도 출입처 검색 칸이 아니라 채우기 칸에 적는다(검색은 다 읽었는데 검색 실패로 세지 않게)
+    checks.append({"source": "국민연금 사업장(지난 12개월 채우기)", "status": "partial" if errors else "ok", "returned": filled,
+                   "pending": sum(1 for s in sites.values() if s.get("backfilledMonth") != month),
+                   **({"error": "; ".join(errors)[:400]} if errors else {})})
     events = fresh_events + events
     status = "failed" if checks[0]["status"] == "failed" else ("partial" if any(c["status"] != "ok" for c in checks) else "complete")
     return _doc(prev, stamp, status, checks, month, scan_status, sites, projects, seen_projects, events, api,
