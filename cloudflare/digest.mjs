@@ -894,6 +894,9 @@ export function siteMust(text) {
   }
   return [...new Set(out.filter((w) => w && w.length >= 2))];
 }
+// 국민연금 '새 공사 현장' 줄 중 첫 현장 적용이 1년 넘었고(이번에 처음 잡힘) 가입자가 0명인 현장(12-24)
+export const OLD_EMPTY_SITE = /1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명(?![\d,])/;
+
 export function workforceHint(e) {
   // 12-23 운영: 국민연금 공사 현장(남양연구소 인증시험동·카파엔진공장 개축)이 「현대차 새만금 투자 본격화… AI 데이터센터 10조 투자」로
   // '관련 보도 있음' — 낱말 '공사'·'착공'이 따로 두 낱말로 세져, 제목에 회사만 있고 본문에 두 낱말이 있는 아무 건설 기사나 맞았다.
@@ -2372,8 +2375,12 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // 늘어난 '인력 변동'(지난달 대비 +max(15명, 1.5%) 이상, 급증 기준 max(30명, 3%) 미만)은 참고 — 공채 입사 같은 달마다의 출렁임이다
     // (10-31 운영: 한화솔루션 울산1 +15명·기아 본사 +112명(+1.7%)·현대위아 창원 +50명이 B '미보도 후보'로 떴다). 줄어든 변동은 B 그대로.
     const grew = /\(\+[\d,]+명/.test(String(e.text ?? ''));
-    const tier = e.kind === '인력 변동' && grew ? 'C' : e.tier ?? 'B';
-    push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company, fact: e.text,
+    // 12-24 운영: 현대차 남양연구소 C지구 인증내구2동·인증시험3동 신축공사(첫 현장 적용 2023-10·11, 가입자 0명)가 '이번에 처음 잡힘'으로 B 두 줄 —
+    // 1년 넘게 전에 시작해 지금 가입자가 0명인 현장은 끝났거나 멈춘 공사일 수 있어 '확인할 공식 변화'가 아니다. 참고(C)
+    const oldEmpty = e.kind === '새 공사 현장' && OLD_EMPTY_SITE.test(String(e.text ?? ''));
+    const tier = (e.kind === '인력 변동' && grew) || oldEmpty ? 'C' : e.tier ?? 'B';
+    push(tier, W['kr-workforce'], { kind: e.kind, id: e.id, date: e.detectedAt, company: e.company,
+      fact: `${e.text}${oldEmpty ? ' · 1년 넘게 전에 시작해 지금 가입자 0명인 현장(끝났거나 멈춘 공사일 수 있음)이라 참고' : ''}`,
       check: tier === 'C' ? undefined : workforceCheck(e) });
   }
 

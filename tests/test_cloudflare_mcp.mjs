@@ -30,7 +30,7 @@ import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, unchecked
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, workforceCheck, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates, usCommentExtension} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, workforceCheck, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates, usCommentExtension, OLD_EMPTY_SITE} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -1727,6 +1727,25 @@ test('미국 관보 232조 줄(12-24): 이미 열린 조사의 의견 마감 연
   assert.doesNotMatch(sec('C'), /Extension of Comment Period[^\n]*목록에 새로 보인 줄/);
   assert.equal(usCommentExtension({ pageId: 'in-dgtr', text: 'Extension of Comment Period' }), false);
   assert.equal(usCommentExtension({ pageId: 'us-232', text: 'Reopening of the Public Comment Period' }), true);
+});
+
+test('사업장 인력(12-24): 1년 넘게 전에 시작해 가입자 0명인 새 공사 현장은 참고(C), 가입자가 있으면 B 그대로', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-23T15:50:00+09:00';
+  const line = (title, adpt, members) => `「${title}」 · 경기도 화성시 만세구 · 첫 현장 적용 ${adpt}·1년 넘은 현장, 이번에 처음 잡힘 · 가입자 ${members}명 · 현장 이름 예 「x/${title}」 — 2026-11 자료, 시공사가 붙인 현장 이름만 확인(사업 규모·발주 내용은 회사 확인)`;
+  const ev = (id, text) => ({ id: `wf:proj:현대차:${id}:41`, kind: '새 공사 현장', tier: 'B', company: '현대차', detectedAt: at, text });
+  const empty = ev('남양연구소c지구인증내구2동신축공사', line('현대자동차 남양연구소 C지구 인증내구2동 신축공사', '2023-11-09', 0));
+  const ten = ev('남양연구소c지구다른공사', line('현대자동차 남양연구소 C지구 다른 신축공사', '2023-11-09', 10));
+  const doc = { schema: 'kr_workforce/v1', generatedAt: at, status: 'complete', checks: [{ source: '국민연금 사업장(출입처 검색)', status: 'ok' }], events: [empty, ten], sites: [], projects: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-23T18:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.doesNotMatch(sec('B'), /인증내구2동/);
+  assert.match(sec('C'), /인증내구2동[^\n]*가입자 0명인 현장\(끝났거나 멈춘 공사일 수 있음\)이라 참고/);
+  assert.match(sec('B'), /C지구 다른 신축공사[^\n]*가입자 10명/);
+  assert.equal(OLD_EMPTY_SITE.test('1년 넘은 현장, 이번에 처음 잡힘 · 가입자 0명 · 현장'), true);
+  assert.equal(OLD_EMPTY_SITE.test('1년 넘은 현장, 이번에 처음 잡힘 · 가입자 05명'), false);
+  assert.equal(OLD_EMPTY_SITE.test('첫 현장 적용 2026-10-01 · 가입자 0명'), false);
 });
 
 test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 반덤핑 개시 새 줄은 A — 나라+품목+반덤핑으로 대조, 옛 날짜·날짜 없는 줄은 B', async () => {
