@@ -536,6 +536,20 @@ class Runs(unittest.TestCase):
         kc.label_candidate_flags(c)
         self.assertTrue(any(g["kind"] == "이사 후보: 과거 경영 회사 공식 제재" for g in c[0]["flags"]))
 
+    def test_mixed_during_and_after_tenure_head_starts_with_during_12_24(self):
+        # 12-24 화면: GS 허연수 머리 '재임 중 소속 회사 제재'의 첫 줄이 재임 끝(2024) 뒤 개인정보위 2026-08-26 제재였다
+        body = self.data[("00164742", 2026, "11012")]
+        body["list"][1]["main_career"] = "(2016~2024) 한빛리테일 대표이사"
+        rec = lambda n, d: {"agency": "개인정보위", "id": f"pipcd:제{n}호", "org": "한빛리테일", "date": d, "what": f"결정문 제{n}호",
+                            "inst": "과징금 1억원", "major": True, "url": "https://www.pipc.go.kr/x"}
+        prev = {"schema": kc.SCHEMA, "people": [], "events": [], "sanctions": {"pipcd": {"done": True, "read": {"x": [
+            rec("2026-017-107", "2026-08-26"), rec("2023-001-001", "2023-01-19")]}}}}
+        doc = self.go(previous=prev)
+        p = next(x for x in doc["people"] if x["name"] == "김오래")
+        f = next(f for f in p["flags"] if f["kind"] == "공식 제재: 재임 중 소속 회사 제재")
+        self.assertTrue(f["text"].startswith("한빛리테일 대표이사(경력 칸 2016~2024) — 개인정보위 2023-01-19 제재:"), f["text"])
+        self.assertIn(" / 한빛리테일 대표이사(경력 칸 2016~2024) — 개인정보위 2026-08-26 제재(재임 끝(2024) 뒤", f["text"])
+
     def test_one_sanction_one_role_and_recent_first(self):
         # 12-13: 같은 회사 사장(2013~2015)·대표이사(2016~2024) 두 자리에 2017 제재가 둘 다 붙고, 머리 줄엔 목록 밖 옛 제재가 먼저 오르던 것
         body = self.data[("00164742", 2026, "11012")]
