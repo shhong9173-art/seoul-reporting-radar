@@ -12693,6 +12693,21 @@ test('수집 상태(12-19): 연결 끊김 괄호에 파이썬 오류 이름 대�
   assert.doesNotMatch(h, /ConnectTimeout|RemoteDisconnected/);
 });
 
+test('수집 상태(12-23): 회사마다 따로 실패한 조회는 괄호에 몇 곳·어느 회사인지(공장등록 업종 조회)', async () => {
+  // 12-23 화면: '공장등록 업종 조회 — 원천 서버 연결 끊김(4건 실패(대상레미콘:) · 다음 실행에 다시)'
+  const opts = PRIVATE();
+  const post = (error) => worker.fetch(new Request(ORIGIN + '/ingest/kr-insolvency', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ schema: 'kr_insolvency/v1', generatedAt: '2026-12-23T08:20:00+09:00', status: 'partial', watchlistSize: 0, rules: [], events: [],
+      checks: [{ source: '서울회생법원 법인파산', status: 'ok', returned: 40 }, { source: '공장등록 업종 조회', status: 'partial', returned: 20, error }] }) }), opts.env, {});
+  assert.equal((await post('4건 실패(대상레미콘: ConnectionError · 주식회사 한빛: ConnectionError(HTTPSConnectionPool(host=x)) · 동아정밀: ReadTimeout 외) — 그 회사는 업종 미확인, 다음 실행에 다시')).status, 200);
+  const h = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-23T00:00:00Z') })).text;
+  assert.match(h, /공장등록 업종 조회 — 원천 서버 연결 끊김\(4곳 실패: 대상레미콘·주식회사 한빛·동아정밀 외 1곳\) · 다음 실행에 다시/);
+  assert.doesNotMatch(h, /대상레미콘:\)/);
+  await post('1건 실패(주식회사 대주: ConnectTimeout) — 그 회사는 업종 미확인, 다음 실행에 다시');
+  const h1 = (await call('radar_today', { hours: 24 }, { ...opts, now: new Date('2026-12-23T00:00:00Z') })).text;
+  assert.match(h1, /원천 서버 연결 끊김\(1곳 실패: 주식회사 대주\) · 다음 실행에 다시/);
+});
+
 test('수집 상태(12-19): 오류 글 없이 곳 수만 적는 일부 실패(나라장터 부정당제재)는 몇 곳 중 몇 곳을 왜 못 읽었는지', async () => {
   const opts = PRIVATE();
   await worker.fetch(new Request(ORIGIN + '/ingest/procurement-sanctions', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` },

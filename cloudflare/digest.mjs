@@ -3249,6 +3249,14 @@ function health(ctx, docs) {
     // 12-19 운영: 문제 임원 점검 오류 글이 'ConnectTimeout: HTTPSConnectionPool(…)'로 시작해 괄호에 원천 이름 대신 파이썬 오류 이름
     // '(ConnectTimeout:)'이 보였다 — 앞 낱말이 오류 이름이면 우리말 까닭으로 바꾸고(모르는 이름은 뺀다), 원천 이름('CBAM 목록')은 그대로
     const connWhere = (err) => {
+      // 12-23: 협력사 회생·파산의 '공장등록 업종 조회'는 '4건 실패(대상레미콘: ConnectionError · …)'로 적어, 아래 규칙이 앞 두 낱말을 떼어
+      // '(4건 실패(대상레미콘:)'로 보였다 — 몇 곳 중 어느 회사인지로 바꾼다
+      const many = /^(\d+)건 실패\((.+)$/.exec(String(err));
+      if (many) {
+        const n = Number(many[1]);
+        const names = many[2].split(' · ').map((x) => x.split(/:\s/)[0].trim()).filter(Boolean).slice(0, 3);
+        return names.length ? `(${n}곳 실패: ${names.join('·')}${n > names.length ? ` 외 ${n - names.length}곳` : ''})` : `(${n}곳 실패)`;
+      }
       const m = String(err).match(/^([^ ]+(?: [^ ]+)?) (?=HTTPS|Connection|Read|Connect|Remote|Max)/);
       if (!m) return '';
       if (!/^[A-Za-z.]*(?:Error|Timeout|Disconnected|Exception):?$/.test(m[1])) return `(${m[1]})`;
