@@ -309,7 +309,12 @@ def from_industry_hunt(data):
             receipt = match.group(1)
         # 12-12 운영 radar_clues(최근 3일): 일진전기 사업보고서 수치 단서(DART_METRIC, 접수 2026-11-11)가 '게시일 미표기'로
         # 처음 본 시각 기준 창에 들어와 '최근 3일' 단서처럼 떴다. DART 접수번호 앞 8자리가 접수일이라 그 날짜를 게시일로 쓴다.
-        out.append(clue(kind=kind, source=source or "공식", title=f"{x.get('headline')} — {x.get('fact')}",
+        title = f"{x.get('headline')} — {x.get('fact')}"
+        # 12-24: 사업보고서 수치 단서는 어느 표(생산능력·생산실적·매출)·어느 부문 칸인지 뒤에 붙인다(숫자 뒤라 보도 대조 낱말은 그대로, id는 접수번호)
+        if source == "DART_METRIC" and x.get("table"):
+            entity = re.sub(r"\s+", " ", str(x.get("entity") or "")).strip()
+            title += f" · {x['table']} 표" + (f"({entity[:40]})" if entity else "")
+        out.append(clue(kind=kind, source=source or "공식", title=title,
                         url=x.get("url"), published=receipt_day(receipt), companies=companies, tier=TIER_LEAD,
                         signal="industry_official_hunt", note=x.get("verification"),
                         receipt=receipt, key=f"{source}|{x.get('headline')}|{x.get('fact')}"))
