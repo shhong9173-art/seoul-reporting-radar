@@ -820,14 +820,20 @@ def build_clues(root: Path, now: datetime, previous=None, horizon_days=45):
     rows = [r for r in rows if not r["published"] or r["published"] >= cutoff]
     index = CoverageIndex(load_press_history(root),
                           load(root / "digests/historical_exclusive_press_index_latest.json"))
-    seen_before = {}
+    # 12-23: 같은 문서가 다른 원천 줄로 합쳐지면(앞선 원천이 바뀌면) id가 바뀐다 — 11-23 미 관보 냉연 상계관세(2026-23802)가
+    # 해외 공식 원천 id(12-14부터 봄)에서 미 관보 원천 id로 바뀌며 firstSeen이 12-23 09:35가 되어 radar_clues '최근 14시간 새로 잡힌 것'에
+    # 한 달 전 고시가 올라왔다. id로 못 찾으면 합치는 열쇠(접수번호·주소·제목)로 처음 본 시각을 이어 받는다.
+    seen_before, seen_key = {}, {}
     for old in (previous or {}).get("items", []) or []:
         if isinstance(old, dict) and old.get("id") and old.get("firstSeen"):
             seen_before[old["id"]] = old["firstSeen"]
+            key = old.get("receiptNo") or old.get("url") or old.get("title")
+            if key and (key not in seen_key or old["firstSeen"] < seen_key[key]):
+                seen_key[key] = old["firstSeen"]
     stamp_now = now.isoformat(timespec="seconds")
     for row in rows:
         row["coverage"] = index.check(row)
-        row["firstSeen"] = seen_before.get(row["id"], stamp_now)
+        row["firstSeen"] = seen_before.get(row["id"]) or seen_key.get(row["receiptNo"] or row["url"] or row["title"]) or stamp_now
     # newest first inside each team/tier; procedural filings last
     rows.sort(key=lambda r: r["published"] or "0000", reverse=True)
     rows.sort(key=lambda r: (TEAM_ORDER.index(r["team"]), r["routine"], -TIER_RANK[r["tier"]]))
