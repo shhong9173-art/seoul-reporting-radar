@@ -2102,11 +2102,20 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
   // proceedings is A, a related industry with a beat product word or a 폐지 B, other related industries and name words only C. A court notice is a procedure, not a supply effect.
   const ins = docs['kr-insolvency'];
   const insBase = baselineOf(ins?.events ?? []);
+  // 12-23 운영: 회생 폐지 뒤 파산 선고(견련파산)는 법원이 같은 날 새 파산 사건(2026하합 2189)과 옛 회생 사건(2025회합 275) 두 번호로
+  // 따로 공고해, 「주식회사 디씨티」 파산 선고 한 건이 B 두 줄이 됐다. 같은 회사·같은 단계·같은 법원·같은 공고일은 한 줄로 묶고 다른 번호를 적는다
+  const insGroups = new Map();
   for (const e of ins?.events ?? []) {
     if (!fresh(e, insBase, 'posted')) continue;
+    const k = [e.company, e.kind, e.court, e.posted].join('|');
+    insGroups.set(k, [...(insGroups.get(k) ?? []), e]);
+  }
+  for (const group of insGroups.values()) {
+    const e = [...group].sort((a, b) => 'ABC'.indexOf(a.tier ?? 'C') - 'ABC'.indexOf(b.tier ?? 'C'))[0];
+    const others = [...new Set(group.filter((x) => x !== e).map((x) => x.caseNo).filter((n) => n && n !== e.caseNo))];
     push(e.tier ?? 'C', W['kr-insolvency'], { kind: e.kind, id: e.id, date: e.posted ?? e.firstSeen, company: e.company,
-      fact: `${e.kind}: ${insolvencyLine(e)} · 공고 ${e.posted ?? '?'} — 거래 관계·납품 영향 미확인`, url: e.url ?? e.listUrl,
-      check: e.tier === 'C' ? undefined : hint(firmName(e.company), [insolvencyWord(e.kind)]) });
+      fact: `${e.kind}: ${insolvencyLine(e)} · 공고 ${e.posted ?? '?'}${others.length ? ` · 같은 날 같은 공고가 ${others.join(', ')}로도 올라옴(한 건으로 셈)` : ''} — 거래 관계·납품 영향 미확인`,
+      url: e.url ?? e.listUrl, check: e.tier === 'C' ? undefined : hint(firmName(e.company), [insolvencyWord(e.kind)]) });
   }
 
   // 전기위원회 발전사업 허가(회차 개최결과·허가대장)·원안위 안건: 출입처 그룹 사업명·원전 건설/운영허가·SMR A, 해상풍력 허가·계속운전 B.
