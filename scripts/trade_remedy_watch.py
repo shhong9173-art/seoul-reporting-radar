@@ -357,12 +357,32 @@ def is_337(title):
     return bool(re.match(r"Certain .*;", title))
 
 
-def named_companies(text):
-    """Beat companies named in a notice body, with up to two short lines each (rate tables, respondent lists)."""
+# 12-24 운영: 독일산 단조 유체 끝 블록 법원 판결 고시(2026-26339, 제목에 한국 없음)가 '본문에 현대제철'로 B·단독 데스크에 올랐다.
+# 본문의 현대제철은 앞선 판례 인용뿐이었다 — "Federal Circuit) in Hyundai Steel and" · "… v. United States, 19 F.4th 1346, 1352
+# (Fed. Cir. 2021) (Hyundai Steel))." 다른 나라산 고시에서 이름이 판례 인용 줄에만 나오면 출입처가 나온 것으로 세지 않는다.
+CITATION_LINE = re.compile(r"\bv\.\s+United States\b|\bF\.\s?(?:2d|3d|4th)\b|\bF\.\s?Supp\.|\bFed\.\s?Cir\.|Federal Circuit|"
+                           r"Court of Appeals|\bSlip Op\.|Court of International Trade|Ct\.\s?Int'?l Trade", re.I)
+NAMED_RULES = 2   # 다른 나라산 고시의 저장된 이름은 이 규칙 전 것이면 본문을 한 번 다시 읽는다
+
+
+def citation_only(lines, rx):
+    """이름이 나온 줄이 모두 판례 인용인가 — 인용 줄(사건명 v. United States·판례집·법원 이름)과, 인용이 있을 때 그 짧은 이름을
+    다시 부르는 줄('In Hyundai Steel, the court …')."""
+    cited = any(re.search(r"\bv\.\s+United States\b|\bF\.\s?(?:2d|3d|4th)\b|\bFed\.\s?Cir\.", ln, re.I) for ln in lines)
+    short = re.compile(r"(?:\b[Ii]n|\b[Ss]ee|\bcf\.|\bunder|\bciting|\bquoting)\s+(?:" + rx + r")(?!\s+(?:Co\b|Corp|Ltd))", re.I)
+    return bool(lines) and all(CITATION_LINE.search(ln) or (cited and short.search(ln)) for ln in lines)
+
+
+def named_companies(text, third=False):
+    """Beat companies named in a notice body, with up to two short lines each (rate tables, respondent lists).
+    third=True(제목에 한국 없는 다른 나라산 고시): 판례 인용 줄에만 나온 이름은 뺀다."""
     lines = [re.sub(r"\s+", " ", ln).strip() for ln in re.split(r"[\r\n]+", text)]
     out = []
     for name, rx in BEAT_NAMES:
-        hits = [ln[:220] for ln in lines if re.search(rx, ln, re.I)]
+        full = [ln for ln in lines if re.search(rx, ln, re.I)]
+        if third and citation_only(full, rx):
+            continue
+        hits = [ln[:220] for ln in full]
         if hits:
             out.append({"company": name, "lines": hits[:2], "mentions": len(hits)})
     return out
@@ -1135,7 +1155,7 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         old = prev.get(did) or {}
         if old.get("pi") and not x.get("pi"):
             old = {}   # 사전 공개본으로 읽어 둔 줄이 게재됐다 — 게재본 글자로 다시 읽는다(표 꼴이 다르다). 처음 본 때는 run()이 이어 준다
-        for k in ("named", "memoTopics", "memoNamed", "memoUnusual", "rateTable", "prior", "itcOutcome", "correction", "namedVia", "schedule"):
+        for k in ("named", "namedRule", "memoTopics", "memoNamed", "memoUnusual", "rateTable", "prior", "itcOutcome", "correction", "namedVia", "schedule"):
             if k in old:
                 row[k] = old[k]
         if row.get("memoTopics"):
@@ -1154,7 +1174,8 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
         wants_fix = results and bool(CORRECTION.search(title)) and "correction" not in row and not (row.get("rateTable") or {}).get("rates")
         # 12-07: 다른 나라산 사건(출입처 해외 법인)의 판정 시한도 일정에 — 말레이시아 태양광 행정재심 최종 시한 등
         wants_sched = (in_title or is_third) and (row.get("schedule") or {}).get("v") != SCHED_RULES   # 11-20 일정 규칙 전에 읽은 고시도 한 번 다시 읽는다
-        if ("named" not in row or wants_memo or wants_rates or wants_fix or wants_sched) and x.get("raw_text_url") and (pre is not None or (budget > 0 and not throttled)):
+        wants_named = is_third and bool(row.get("named")) and row.get("namedRule") != NAMED_RULES
+        if ("named" not in row or wants_memo or wants_rates or wants_fix or wants_sched or wants_named) and x.get("raw_text_url") and (pre is not None or (budget > 0 and not throttled)):
             if pre is not None:
                 body, err = pre, None
             else:
@@ -1172,7 +1193,9 @@ def federal_register(now, previous=None, *, get=None, sleep=time.sleep, third_qu
                 lines = text_lines(body)
                 if (in_title or is_third) and row.get("date"):
                     row["schedule"] = {"v": SCHED_RULES, "items": schedule_items(lines, str(row["date"])[:10], title, agency)}
-                row["named"] = named_companies(lines)
+                row["named"] = named_companies(lines, third=is_third)
+                if is_third:
+                    row["namedRule"] = NAMED_RULES
                 topics = memo_topics(lines)
                 if topics is not None:
                     row["memoTopics"] = topics
