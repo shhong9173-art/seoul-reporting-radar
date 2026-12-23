@@ -2462,13 +2462,19 @@ test('kr_official workforce: 취득−상실이 가입자 증감과 크게 다�
   const doc = { schema: 'kr_workforce/v1', generatedAt: '2026-12-20T01:18:00+09:00', month: '202610', checks: [], rules: [], projects: [], events: [],
     sites: [
       { id: 'h', company: '현대차', name: '현대자동차(주)', status: '1', history: { 202610: { members: 65820, acq: 315, loss: 438 }, 202609: { members: 66776 } } },
-      { id: 'k', company: '기아', name: '기아(주)AutoLand화성', status: '1', history: { 202610: { members: 11493, acq: 3, loss: 85 }, 202609: { members: 11586 } } }] };
+      { id: 'k', company: '기아', name: '기아(주)AutoLand화성', status: '1', history: { 202610: { members: 11493, acq: 3, loss: 85 }, 202609: { members: 11586 } } },
+      // 12-23 한화솔루션 본사: -17명인데 취득 9·상실 8(+1) — 수집기 변화 줄과 같은 기준으로 목록에도 적는다
+      { id: 'q', company: '한화솔루션', name: '한화솔루션 주식회사', status: '1', history: { 202610: { members: 681, acq: 9, loss: 8 }, 202609: { members: 698 } } },
+      // 포스코 +750명·취득 860·상실 179(+681): 차이 69명은 증감 폭의 절반 아래라 붙이지 않는다
+      { id: 'p', company: '포스코', name: '주식회사포스코', status: '1', history: { 202610: { members: 17671, acq: 860, loss: 179 }, 202609: { members: 16921 } } }] };
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
   const r = await call('kr_official', { section: 'workforce' }, { path: `/mcp/${TOKEN}`, env });
   assert.match(r.text, /현대자동차\(주\) · 가입자 65,820명 \(지난달 -956, -1\.4%\) · 그달 취득 315·상실 438 — 취득−상실 -123명이 가입자 증감과 다름\(국민연금 표의 두 칸 차이 · 이유 미확인\) · 2개월 보관/);
   // -82와 -93처럼 가까우면 붙이지 않는다
   assert.match(r.text, /AutoLand화성 · 가입자 11,493명 \(지난달 -93, -0\.8%\) · 그달 취득 3·상실 85 · 2개월 보관/);
+  assert.match(r.text, /한화솔루션 주식회사 · 가입자 681명 \(지난달 -17, -2\.4%\) · 그달 취득 9·상실 8 — 취득−상실 \+1명이 가입자 증감과 다름/);
+  assert.match(r.text, /주식회사포스코 · 가입자 17,671명 \(지난달 \+750, \+4\.4%\) · 그달 취득 860·상실 179 · 2개월 보관/);
 });
 
 test('옛 id(12-18): 같은 패밀리의 다른 공개로 대표가 바뀌어도 판정이 이어진다(EPO), 나라별로 묶인 상표 줄도', async () => {
