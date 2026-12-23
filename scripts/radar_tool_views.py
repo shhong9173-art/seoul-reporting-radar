@@ -680,6 +680,12 @@ def merge_clues(rows):
             old["note"] = (old["note"] + " · " + row["note"]).strip(" ·")[:300]
         if old["team"] == "그 외" and row["team"] != "그 외":
             old["team"] = row["team"]
+    # 12-24 radar_clues: 엘에스일렉트릭 20261223800475 단서 제목이 '… — 변경 항목 대조 필요'로 남았는데 같은 줄 메모에 이미
+    # '정정표: 계약금액(원) … → …'가 붙어 있었다(단독 화면 줄의 제목 꼬리가 DART 원장 줄의 정정표와 합쳐짐). 오늘의 레이더·단독 화면처럼
+    # 정정표를 읽은 줄은 꼬리를 뗀다(id는 접수번호로 매겨 그대로).
+    for row in merged.values():
+        if "정정표:" in row["note"]:
+            row["title"] = re.sub(r"\s*—\s*변경 항목 대조 필요$", "", row["title"])
     return list(merged.values())
 
 
