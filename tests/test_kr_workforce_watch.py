@@ -394,6 +394,47 @@ class GatewayRetry(unittest.TestCase):
             api.call("getBassInfoSearchV2", {})
         self.assertEqual(api.calls, 1)  # 키 오류는 다시 부르지 않음
 
+    def test_network_error_gets_one_longer_retry_12_23(self):
+        # 12-23 운영: 실행마다 다른 검색어가 ConnectionError — 네트워크 예외는 3초 뒤, 그래도 끊기면 15초 뒤 한 번 더
+        class Resp:
+            def __init__(self, text, status=200):
+                self.text, self.status_code = text, status
+        ok = '{"response":{"header":{"resultCode":"00"},"body":{"totalCount":1,"items":{"item":[{"seq":"1"}]}}}}'
+
+        def flaky(n):
+            left = [n]
+
+            def get(*a, **k):
+                if left[0]:
+                    left[0] -= 1
+                    raise ConnectionError("reset")
+                return Resp(ok)
+            return get
+        waits = []
+        api = w.Api("k", get=flaky(2), sleep=waits.append)
+        self.assertEqual(api.call("getBassInfoSearchV2", {}), (1, [{"seq": "1"}]))
+        self.assertEqual((api.calls, waits[:2]), (3, [3.0, 15.0]))
+        api = w.Api("k", get=flaky(3), sleep=lambda s: None)
+        with self.assertRaisesRegex(w.ApiError, "ConnectionError"):
+            api.call("getBassInfoSearchV2", {})
+        self.assertEqual(api.calls, 3)
+        # 시간 초과는 한 번에 60초라 두 번까지만
+
+        class ConnectTimeout(Exception):
+            pass
+
+        def slow(*a, **k):
+            raise ConnectTimeout()
+        api = w.Api("k", get=slow, sleep=lambda s: None)
+        with self.assertRaisesRegex(w.ApiError, "ConnectTimeout"):
+            api.call("getBassInfoSearchV2", {})
+        self.assertEqual(api.calls, 2)
+        # HTTP 오류는 지금처럼 두 번까지만
+        api = w.Api("k", get=lambda *a, **k: Resp("", 502), sleep=lambda s: None)
+        with self.assertRaisesRegex(w.ApiError, "HTTP 502"):
+            api.call("getBassInfoSearchV2", {})
+        self.assertEqual(api.calls, 2)
+
 
 
 

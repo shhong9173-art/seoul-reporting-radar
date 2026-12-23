@@ -73,7 +73,7 @@ class ApiError(RuntimeError):
 
 
 class Api:
-    """국민연금 사업장 V2. 실패는 한 번만 다시 시도하고, 키 오류(코드 30 등)는 다시 시도하지 않는다. 키 값은 오류에 넣지 않는다."""
+    """국민연금 사업장 V2. 실패는 한 번 다시 시도하고(연결 끊김은 15초 뒤 한 번 더), 키 오류(코드 30 등)는 다시 시도하지 않는다. 키 값은 오류에 넣지 않는다."""
 
     def __init__(self, key, *, get=None, sleep=time.sleep):
         self.key, self.sleep, self.calls = key, sleep, 0
@@ -83,15 +83,22 @@ class Api:
         self.get = get
 
     def call(self, op, params, *, rows=ROWS, page=1):
-        err = None
-        for attempt in (0, 1):
+        err, net = None, False
+        # 12-23 운영: 같은 날 세 실행이 검색어 다섯 개씩 ConnectionError로 놓쳤는데, 놓친 검색어·쪽이 실행마다 달랐다
+        # (현대위아·포스코·에이치엘만도가 번갈아, 첫 쪽·2쪽째·3쪽째 섞임) — 일시 연결 끊김. 네트워크 예외만 15초 쉬고 한 번 더 부른다.
+        for attempt in (0, 1, 2):
+            if attempt == 2 and not net:
+                break
             if attempt:
-                self.sleep(3.0)
+                self.sleep(3.0 if attempt == 1 else 15.0)
             self.calls += 1
+            net = False
             try:
                 r = self.get(API + op, params={"serviceKey": self.key, "pageNo": page, "numOfRows": rows, "dataType": "json", **params}, timeout=60)
             except Exception as e:  # noqa: BLE001 — network failure is recorded by class name only
+                # 시간 초과(ConnectTimeout·ReadTimeout)는 한 번에 60초씩 걸리니 세 번째는 부르지 않는다
                 err = type(e).__name__
+                net = "Timeout" not in err
                 continue
             text = r.text or ""
             code = re.search(r'"returnReasonCode"\s*:\s*"?(\d+)', text)
