@@ -55,6 +55,8 @@ NO_DOC_SPAN_H = 24
 ATTACH_ONLY = re.compile(r"^\s*\[\s*첨부(?:정정|추가)\s*\]")
 UNREADABLE_DAYS = 14
 HEAD = 4000            # 서식 본문(앞부분)
+# 공시 서식 표지의 연락처 줄(작성책임자·전화·홈페이지) — 발췌 앞머리가 여기 걸리면 그 뒤부터 보인다
+COVER_TAIL = re.compile(r"\(\s*전\s*화\s*\)\s*[\d()\s-]{6,}|\(\s*홈\s*페\s*이\s*지\s*\)\s*\S+|\(\s*(?:직\s*책|성\s*명)\s*\)\s*\S+|작\s*성\s*책\s*임\s*자\s*:?")
 BIG_CONTRACT = 50_000_000_000
 
 # 출입처 한국어 법인 이름(어디서든 볼 때) — 계열사가 붙는 이름은 뒤를 막는다
@@ -227,7 +229,11 @@ def judge(filing, docs):
                 SELLER.search(head[max(0, x.start() - 40): x.end() + 40])
                 for k, rx in BEAT_RX if k in found for x in rx.finditer(head))
     m = next(rx.search(head) for k, rx in BEAT_RX if k == found[0]) or LOOSE[found[0]].search(head)
-    ctx = head[max(0, m.start() - 120): m.end() + 140]
+    lead = head[max(0, m.start() - 120): m.start()]
+    cover = list(COVER_TAIL.finditer(lead))
+    if cover:   # 12-23: 여천NCC 영업양수 발췌가 표지 '(전 화) (02) 6370-5360 …' 연락처로 시작했다 — 표지 끝 뒤부터
+        lead = lead[cover[-1].end():]
+    ctx = lead + head[m.start(): m.end() + 140]
     role = ("생산중단 공시에 이름" if "생산중단" in name else "투자판단 공시에 이름" if "투자판단" in name
             else SUSPEND_ROLE if SUSPEND.search(name) and not DEAL.search(name)
             else "거래 공시 본문에 이름(거래상대방은 다른 회사)" if party_named == [] else ISSUER_ROLE if issuer_other
