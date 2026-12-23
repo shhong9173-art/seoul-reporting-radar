@@ -401,6 +401,44 @@ class RefetchHeaderOnly(unittest.TestCase):
             w.pdf_head = orig
 
 
+class RefetchShortRestripped(unittest.TestCase):
+    def test_short_restripped_head_refetches_pdf_once_12_24(self):
+        # 12-24 운영: 다시 떼어 짧아진 이사회 결과 첫머리(600자에서 잘린 저장분)가 「… - (Resignatio」로 끝났다 — PDF를 한 번만 다시 받는다
+        pre = BoardOutcomePreamble.PRE
+        body = ("Sr. No. Items Annexure 1. Noting of Resignation of Mr. A as CFO and Whole-time Director of the Company w.e.f. closing of business hours "
+                "on December 31, 2026 - (Resignation letter enclosed) 2. Appointment of Mr. B as CFO w.e.f. January 1, 2027")
+        old = (pre + body)[:600]
+        fid = "nse:HMILNSE_23122026162318_OutcomeHMIL.pdf"
+        url = "https://nsearchives.nseindia.in/corporate/HMILNSE_23122026162318_OutcomeHMIL.pdf"
+        prev = {"schema": w.SCHEMA, "baselineAt": "2026-11-01T00:00:00+09:00", "generatedAt": "2026-12-23T22:10:00+09:00",
+                "filings": [{"id": fid, "company": "현대차(인도 법인)", "subject": "Outcome of Board Meeting", "desc": "x", "tier": "B", "url": url,
+                             "published": "2026-12-23T19:54:00+09:00", "firstSeen": "2026-12-23T22:10:00+09:00", "excerpt": old}],
+                "events": [{"id": fid, "tier": "B", "kind": "인도 법인 공시", "company": "현대차(인도 법인)", "detectedAt": "2026-12-23T22:10:00+09:00",
+                            "text": f"HMIL NSE 공시 · 첨부 첫머리 「{w.head_cut(old)}」 · 거래소 공시 원문(PDF) 확인"}]}
+        full = "Sub: Outcome of Board Meeting – December 23, 2026 " + body
+        orig = w.pdf_head
+        w.pdf_head = lambda content, n=600: full
+        try:
+            get, calls = fake(rss(AMANTA))
+            doc = w.run(dt.datetime(2026, 12, 24, 3, 10, tzinfo=KST), prev, get=get, sleep=lambda s: None)
+            self.assertEqual(calls, [w.RSS, url])
+            rec = [f for f in doc["filings"] if f["id"] == fid][0]
+            self.assertEqual(rec["excerpt"], full)
+            ev = [e for e in doc["events"] if e["id"] == fid][0]
+            self.assertIn("(Resignation letter enclosed)", ev["text"])
+            # 한 번만: 다음 실행은 다시 받지 않는다
+            get2, calls2 = fake(rss(AMANTA))
+            w.run(dt.datetime(2026, 12, 24, 6, 10, tzinfo=KST), doc, get=get2, sleep=lambda s: None)
+            self.assertEqual(calls2, [w.RSS])
+        finally:
+            w.pdf_head = orig
+
+    def test_long_or_untouched_heads_are_not_refetched(self):
+        self.assertFalse(w.short_restripped({"excerpt": "x" * 100}))              # 다시 떼지 않은 짧은 첫머리(원래 짧은 공시)
+        self.assertFalse(w.short_restripped({"excerpt": "x" * 500, "restripped": "t"}))
+        self.assertTrue(w.short_restripped({"excerpt": "x" * 200, "restripped": "t"}))
+
+
 class SpanNote(unittest.TestCase):
     def test_one_or_no_item_is_not_a_zero_width_span_12_20(self):
         # 12-20(일) 09:37: RSS에 공시 1건뿐 — 'RSS가 덮는 시간 2026-12-20T04:20 ~ 2026-12-20T04:20'으로 나왔다
