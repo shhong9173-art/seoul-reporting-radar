@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T08:13:31+09:00",
-  "periodStart": "20261202",
-  "periodEnd": "20261223",
+  "generatedAt": "2026-12-24T08:14:22+09:00",
+  "periodStart": "20261203",
+  "periodEnd": "20261224",
   "source": "OpenDART 회사별 공시검색 list.json 및 조회된 경우 document.xml",
   "scope": "직접 출입처 13개사의 21일 내 공급계약·신규시설투자·생산중단·재개 공시",
   "sourceChecks": [
@@ -33,7 +33,7 @@
     {
       "company": "엘에스일렉트릭",
       "status": "checked",
-      "matchedContractEvents": 2
+      "matchedContractEvents": 3
     },
     {
       "company": "효성중공업",
@@ -43,7 +43,7 @@
     {
       "company": "두산에너빌리티",
       "status": "checked",
-      "matchedContractEvents": 0
+      "matchedContractEvents": 2
     },
     {
       "company": "고려아연",
@@ -71,10 +71,116 @@
       "matchedContractEvents": 1
     }
   ],
-  "totalMatchingListEvents": 7,
-  "inspectedDetails": 7,
-  "allEventsInspected": true,
+  "totalMatchingListEvents": 10,
+  "inspectedDetails": 9,
+  "allEventsInspected": false,
   "items": [
+    {
+      "company": "엘에스일렉트릭",
+      "corpCode": "00105855",
+      "receiptNo": "20261223800475",
+      "published": "20261223",
+      "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475",
+      "status": "original_not_verified",
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "계약금액(원)",
+            "before": "138,190,662,343",
+            "after": "115,592,674,853",
+            "category": "amount",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20250708800087",
+          "report": "단일판매ㆍ공급계약체결              ",
+          "date": "20250708",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250708800087",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ]
+    },
+    {
+      "company": "두산에너빌리티",
+      "corpCode": "00159616",
+      "receiptNo": "20261223800550",
+      "published": "20261223",
+      "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550",
+      "status": "original_not_verified",
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 종료일",
+            "before": "2026-12-23",
+            "after": "-",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": true
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550"
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20261116802608",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20261116",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116802608",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ]
+    },
     {
       "company": "효성중공업",
       "corpCode": "01316245",
@@ -259,6 +365,95 @@
       ]
     },
     {
+      "company": "두산에너빌리티",
+      "corpCode": "00159616",
+      "receiptNo": "20261223800588",
+      "published": "20261223",
+      "report": "단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800588",
+      "status": "official_document_read",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
+      "observedFields": {
+        "contract_subject": "한동평대해상풍력 발전소 구매·시공 (PC) 계약",
+        "contract_amount": "619,500,000,000",
+        "recent_sales": "17,057,876,465,803",
+        "sales_ratio": "3.6",
+        "counterparty": "한동평대해상풍력(주)",
+        "supply_region": "제주특별자치도 제주시 구좌읍 평대리 및 한동리 일대 공유수면",
+        "contract_start": "2026-12-22",
+        "contract_end": "2031-04-30"
+      },
+      "observedFieldEvidence": {
+        "contract_subject": {
+          "sourceLabel": "- 체결계약명",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_amount": {
+          "sourceLabel": "계약금액(원)",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty": {
+          "sourceLabel": "3. 계약상대",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "supply_region": {
+          "sourceLabel": "4. 판매ㆍ공급지역",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_start": {
+          "sourceLabel": "시작일",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 2
+        },
+        "contract_end": {
+          "sourceLabel": "종료일",
+          "rowPattern": "contract_period_rowspan",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ]
+    },
+    {
       "company": "효성중공업",
       "corpCode": "01316245",
       "receiptNo": "20261218800784",
@@ -384,66 +579,9 @@
         "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ]
-    },
-    {
-      "company": "동국제강",
-      "corpCode": "01765265",
-      "receiptNo": "20261211800947",
-      "published": "20261211",
-      "report": "생산중단              ",
-      "category": "생산중단",
-      "isCorrection": false,
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947",
-      "status": "official_document_read",
-      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
-      "observedFields": {
-        "production_site": "포항제강소 CS공장",
-        "recent_sales": "3,203,431,341,223",
-        "sales_ratio": "9.53",
-        "production_restart": "2027-01-10"
-      },
-      "observedFieldEvidence": {
-        "production_site": {
-          "sourceLabel": "1. 생산중단분야",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "recent_sales": {
-          "sourceLabel": "최근매출액(원)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "sales_ratio": {
-          "sourceLabel": "매출액대비(%)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "production_restart": {
-          "sourceLabel": "8. 생산재개예정일자",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        }
-      },
-      "conflictingDocumentFields": [],
-      "documentTablesExamined": 1,
-      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
-      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
-      "questions": [
-        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
-        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
-        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
-      ]
     }
   ],
-  "uninspectedListCount": 0,
+  "uninspectedListCount": 1,
   "confirmedOriginalComparisons": 0,
   "scoopConfirmed": 0,
   "limitations": "DART 이외 비상장 해외법인 개별 계약 미포함. 같은 날짜·회사·비슷한 제목만으로 원계약 연결 금지"
