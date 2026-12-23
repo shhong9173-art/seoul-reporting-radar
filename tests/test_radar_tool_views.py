@@ -276,6 +276,21 @@ class Views(unittest.TestCase):
         amount = {"changes": [{"fieldLabel": "계약금액(원)", "before": "100", "after": "-"}]}
         self.assertTrue(v.correction_note({"issuerCorrectionTable": amount}).startswith("정정표: 계약금액(원) 100 → - "))
 
+    def test_merged_correction_row_drops_compare_tail_when_table_read_12_24(self):
+        # 12-24 radar_clues: 엘에스일렉트릭 정정 단서 제목이 '— 변경 항목 대조 필요'인데 메모엔 이미 정정표가 붙어 있었다
+        rno = "20261223800475"
+        url = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + rno
+        screen = v.clue(kind=None, source="DART", title="엘에스일렉트릭 [기재정정]단일판매ㆍ공급계약체결 — 변경 항목 대조 필요",
+                        url=url, published="2026-12-23", companies=["LS일렉트릭"], tier=v.TIER_PUBLIC, note="공개 공시 · 단독 아님", receipt=rno)
+        table = {"changes": [{"fieldLabel": "계약금액(원)", "before": "138,190,662,343", "after": "115,592,674,853"}]}
+        con = v.from_contracts({"items": [{"company": "엘에스일렉트릭", "receiptNo": rno, "report": "[기재정정]단일판매ㆍ공급계약체결",
+                                           "sourceUrl": url, "issuerCorrectionTable": table}]})
+        row = v.merge_clues([screen] + con)[0]
+        self.assertEqual((row["title"], row["id"]), ("엘에스일렉트릭 [기재정정]단일판매ㆍ공급계약체결", screen["id"]))
+        self.assertIn("정정표: 계약금액(원) 138,190,662,343 → 115,592,674,853", row["note"])
+        # 정정표를 못 읽은 줄은 꼬리를 남긴다
+        self.assertTrue(v.merge_clues([dict(screen)])[0]["title"].endswith("변경 항목 대조 필요"))
+
     def test_federal_register_body_checked_without_beat_says_so_12_20(self):
         # 12-20 radar_clues: 베트남산 못 상계관세 지속 고시(2026-25714)는 본문을 읽고 출입처가 없었는데 안 본 고시처럼 읽혔다
         url = "https://www.federalregister.gov/documents/2026/12/17/2026-25714/certain-steel-nails"
