@@ -982,6 +982,13 @@ class Screen(unittest.TestCase):
         self.assertTrue(s.company_in_text("수산화칼륨", "한국산 수산화칼륨에 대한 관세"))
         self.assertTrue(s.company_in_text("현대제철", "현대제철로 넘어간"))
         self.assertFalse(s.company_in_text("LS", "LS에코에너지가"))
+        # 12-23 운영: LS지주 타법인주식취득 정정에 LS증권 리포트 기사(「LS證 "…"」·「"…목표가 유지"-LS」)가 붙었다
+        self.assertFalse(s.company_in_text("LS지주", 'LS證 "한국금융지주, 카디프생명 인수 재무 영향 미미…중장기 시너지"'))
+        self.assertFalse(s.company_in_text("LS지주", '"한국금융지주, 카디프생명 인수에도 재무부담 미미… 목표가 유지"-LS'))
+        self.assertFalse(s.company_in_text("현대차", "현대차證, 목표가 상향"))
+        self.assertTrue(s.company_in_text("LS지주", "LS, 美 전선 자회사 지분 인수"))
+        self.assertTrue(s.company_in_text("LS지주", '"지분 인수 마무리" LS-LS일렉트릭'))
+        self.assertTrue(s.company_in_text("포스코", "포스코 - 제철소 화재"))
 
     def test_business_report_number_clue_takes_its_numbers_from_the_note(self):
         # 11-22 운영 단서(clues.json a2a371769b1f77c0): 제목 'SK이노베이션 · 해외판매'에 숫자가 없어 숫자 대조 없이 '미보도 후보'
