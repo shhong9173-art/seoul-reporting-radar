@@ -310,6 +310,16 @@ class Build(unittest.TestCase):
         self.assertEqual([c["status"] for c in doc2["checks"]], ["ok", "failed"])
         self.assertTrue(doc2["freeRepair"]["stale"])
         self.assertEqual(len(doc2["freeRepair"]["items"]), 1)
+        # 12-23: 연비 목록만 실패한 실행의 로그는 앞 실행의 [신규] 표시를 이번 새 신고처럼 세지 않는다
+        doc["vehicles"][0]["isNew"] = True
+        line = k.fuel_log_line(doc, info)
+        self.assertIn("연비 목록 못 읽음 — 저장본의 연비 쪽은 앞 실행 결과 그대로", line)
+        self.assertNotIn("새 신고", line.split("(새 신고 표시도")[0])
+        self.assertNotIn("None행", line)
+        doc2["vehicles"] = [{"kind": "새 모델명", "isNew": True}, {"kind": "새 모델명", "isNew": True}, {"kind": "주행거리 변화", "isNew": True}]
+        self.assertIn("새 신고 새 모델명 2·주행거리 변화 1", k.fuel_log_line(doc2, info2))
+        doc2["vehicles"] = []
+        self.assertIn("새 신고 0", k.fuel_log_line(doc2, info2))
 
     def test_radio_certs_section_and_carry_over_12_18(self):
         rows = [("2026-10-28", "A1", "특정소출력 무선기기", "RION 로봇 제어기", "현대자동차(주)"), ("2026-10-28", "X1", "무선랜", "AE-1", "(주)현대오토에버")]
