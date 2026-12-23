@@ -30,7 +30,7 @@ import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, unchecked
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, workforceCheck, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, workforceCheck, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates, usCommentExtension} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -1709,6 +1709,24 @@ test('미국 관보 232조 줄(12-12): 드론(Unmanned Aircraft Systems) 온쇼�
   assert.match(sec('B'), /Imports of Batteries and their Derivatives/);
   assert.doesNotMatch(sec('B'), /Unmanned Aircraft Systems/);
   assert.match(sec('C'), /Unmanned Aircraft Systems[^\n]*출입처 업종 밖 품목/);
+});
+
+test('미국 관보 232조 줄(12-24): 이미 열린 조사의 의견 마감 연장 고시는 새 조사 아님 — 참고(C)', async () => {
+  const opts = PRIVATE();
+  const at = '2026-12-24T02:04:00+09:00';
+  const ev = (id, text) => ({ id: `us-232:${id}`, pageId: 'us-232', country: '미국', label: '미국 관보 232조 — 대통령 포고문·상무부(BIS·ITA) 규칙·고시', detectedAt: at, text, url: `https://www.federalregister.gov/public-inspection/${id}/x` });
+  const ext = ev('2026-26454', '2026-12-29 미국 관보 고시 — Request for Comments: Section 232 National Security Investigation of Imports of Batteries and their Derivatives, Extension of Comment Period (상무부 BIS · 사전 공개본 12-23 11:15 미 동부 제출)');
+  const fresh = ev('2026-26455', '2026-12-29 미국 관보 고시 — Section 232 National Security Investigation of Imports of Transformers (상무부 BIS · 사전 공개본 12-23 11:20 미 동부 제출)');
+  const doc = { schema: 'trade_remedy/v1', generatedAt: at, quotas: [], notices: [], checks: [], events: [ext, fresh], listingProducers: {} };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const rt = (await call('radar_today', { hours: 24, include_minor: true, limit: 30 }, { ...opts, now: new Date('2026-12-23T18:00:00Z') })).text;
+  const sec = (name) => rt.split(`[${name} · `)[1]?.split('\n[')[0] ?? '';
+  assert.doesNotMatch(sec('B'), /Extension of Comment Period/);
+  assert.match(sec('B'), /Imports of Transformers[^\n]*목록에 새로 보인 줄/);       // 새 조사 줄은 그대로 B
+  assert.match(sec('C'), /Extension of Comment Period[^\n]*의견 마감 연장·재개 고시\(새 조사 아님/);
+  assert.doesNotMatch(sec('C'), /Extension of Comment Period[^\n]*목록에 새로 보인 줄/);
+  assert.equal(usCommentExtension({ pageId: 'in-dgtr', text: 'Extension of Comment Period' }), false);
+  assert.equal(usCommentExtension({ pageId: 'us-232', text: 'Reopening of the Public Comment Period' }), true);
 });
 
 test('해외 무역구제 조사 개시(12-07): 대만 한국·중국산 냉연 반덤핑 개시 새 줄은 A — 나라+품목+반덤핑으로 대조, 옛 날짜·날짜 없는 줄은 B', async () => {
