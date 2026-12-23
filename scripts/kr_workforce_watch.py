@@ -318,25 +318,49 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
                 scanned_companies.add(comp["company"])
 
         # 자사 사업장: 최신 달 가입자 수와 그달 취득·상실
-        site_fail = 0
-        for sid in sorted(seen_now):
-            s = sites[sid]
-            if latest in s["history"]:
-                continue
-            if left() < 90:
-                errors.append("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서")
+        # 12-23 운영: 12-23 실행(202611 자료, 21분)이 이미 아는 자사 사업장 상세에 시간을 다 써 새 공사 현장 상세를 거의 못 읽었다
+        # (포스코 새 공사 23건 대부분 '적용일 미확인 · 가입자 ?명'). 새 공사·새 사업장 상세는 이번 실행에만 읽을 수 있고
+        # (다음 실행엔 이미 본 현장이라 다시 안 잡힌다), 이미 아는 사업장 상세는 다음 실행·지난 달 채우기가 이어 받는다.
+        # 그래서 새 자사 사업장 → 새 공사 현장 → 이미 아는 사업장 순서로 읽는다.
+        site_fail = [0]
+
+        def read_sites(sids, room):
+            for sid in sids:
+                s = sites[sid]
+                if latest in s["history"]:
+                    continue
+                if left() < room:
+                    if "시간 한도 — 자사 사업장 상세 일부는 다음 실행에서" not in errors:
+                        errors.append("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서")
+                    return
+                try:
+                    _, d = api.call("getDetailInfoSearchV2", {"seq": s["seqs"][latest]}, rows=1)
+                    _, p = api.call("getPdAcctoSttusInfoSearchV2", {"seq": s["seqs"][latest]}, rows=1)
+                except ApiError:
+                    site_fail[0] += 1
+                    continue
+                d0, p0 = (d[0] if d else {}), (p[0] if p else {})
+                s["history"][latest] = {"members": num(d0.get("jnngpCnt")), "acq": num(p0.get("nwAcqzrCnt")), "loss": num(p0.get("lssJnngpCnt"))}
+                s.update(industry=d0.get("vldtVlKrnNm") or s.get("industry"), adptDt=d0.get("adptDt") or s.get("adptDt"), scsnDt=d0.get("scsnDt"))
+
+        read_sites([sid for sid in sorted(seen_now) if sites[sid].get("_new")], 90)
+        # 새 공사·용역 현장 상세(적용일·가입자·업종): 모든 회사의 A를 먼저
+        # 12-20 운영: 상세 읽기 상한(PROJECT_DETAIL_MAX)을 회사 순서대로 쓰니 앞 회사(포스코) B 묶음이 상한을 다 써
+        # 뒤 회사(현대제철)의 A 현장이 '적용일 미확인 · 가입자 ?명'으로 떴다 — 모든 회사의 A를 먼저 읽는다
+        reads = 0
+        for r in sorted((r for recs in by_company_new.values() for r in recs), key=lambda r: r["tier"]):
+            if reads >= PROJECT_DETAIL_MAX or left() < 60:
                 break
+            reads += 1
             try:
-                _, d = api.call("getDetailInfoSearchV2", {"seq": s["seqs"][latest]}, rows=1)
-                _, p = api.call("getPdAcctoSttusInfoSearchV2", {"seq": s["seqs"][latest]}, rows=1)
+                _, d = api.call("getDetailInfoSearchV2", {"seq": r["seq"]}, rows=1)
             except ApiError:
-                site_fail += 1
                 continue
-            d0, p0 = (d[0] if d else {}), (p[0] if p else {})
-            s["history"][latest] = {"members": num(d0.get("jnngpCnt")), "acq": num(p0.get("nwAcqzrCnt")), "loss": num(p0.get("lssJnngpCnt"))}
-            s.update(industry=d0.get("vldtVlKrnNm") or s.get("industry"), adptDt=d0.get("adptDt") or s.get("adptDt"), scsnDt=d0.get("scsnDt"))
-        if site_fail:
-            errors.append(f"자사 사업장 상세 {site_fail}곳 실패")
+            d0 = d[0] if d else {}
+            r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
+        read_sites([sid for sid in sorted(seen_now) if not sites[sid].get("_new")], 90)
+        if site_fail[0]:
+            errors.append(f"자사 사업장 상세 {site_fail[0]}곳 실패")
 
         if not first:
             for sid in sorted(seen_now):
@@ -378,20 +402,7 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
             for co in [c for c in held if c in scanned_companies and c not in missing]:
                 held.pop(co)   # 미뤘던 회사 사업장이 다시 보임
 
-            # 새 공사·용역 현장: 상세(적용일·가입자·업종)를 붙여 A는 하나씩, B는 출입처별로 묶어서
-            # 12-20 운영: 상세 읽기 상한(PROJECT_DETAIL_MAX)을 회사 순서대로 쓰니 앞 회사(포스코) B 묶음이 상한을 다 써
-            # 뒤 회사(현대제철)의 A 현장이 '적용일 미확인 · 가입자 ?명'으로 떴다 — 모든 회사의 A를 먼저 읽는다
-            reads = 0
-            for r in sorted((r for recs in by_company_new.values() for r in recs), key=lambda r: r["tier"]):
-                if reads >= PROJECT_DETAIL_MAX or left() < 60:
-                    break
-                reads += 1
-                try:
-                    _, d = api.call("getDetailInfoSearchV2", {"seq": r["seq"]}, rows=1)
-                except ApiError:
-                    continue
-                d0 = d[0] if d else {}
-                r.update(adptDt=d0.get("adptDt"), members=num(d0.get("jnngpCnt")), industry=d0.get("vldtVlKrnNm"))
+            # 새 공사·용역 현장: 위에서 읽은 상세(적용일·가입자·업종)를 붙여 A는 하나씩, B는 출입처별로 묶어서
             for company, recs in by_company_new.items():
                 for r in [r for r in recs if r["tier"] == "A"]:
                     emit(f"wf:proj:{r['id']}", "새 공사 현장", "A", company, latest, _project_line(r))

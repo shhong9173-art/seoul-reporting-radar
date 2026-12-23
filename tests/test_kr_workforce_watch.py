@@ -316,6 +316,34 @@ class WorkforceTest(unittest.TestCase):
         self.assertEqual(doc["scanStatus"], "complete")
 
 
+    def test_new_sites_and_projects_read_before_known_site_details_12_23(self):
+        # 12-23 운영: 202611 자료 실행(21분)이 이미 아는 자사 사업장 상세에 시간을 다 써 새 공사 상세를 못 읽었다
+        # (포스코 새 공사 23건 대부분 '적용일 미확인 · 가입자 ?명'). 새 현장 상세는 그 실행에서만 읽을 수 있다.
+        import copy
+
+        def extra(r, d, months):
+            for i, ym in enumerate(months):
+                for k in range(6):
+                    seq = 5000 + 100 * i + k
+                    r.append(rec(seq, ym, f"현대제철(주){k + 2}공장"))
+                    d[seq] = det(100 + k)
+        r, d, p = world()
+        extra(r, d, ["202608", "202609"])
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        r2, d2, p2 = world(oct_data=True)
+        extra(r2, d2, ["202608", "202609", "202610"])
+        clock = Clock()
+        doc = w.run(CFG, now=NOW + dt.timedelta(days=20), previous=copy.deepcopy(first), api=FakeApi(r2, d2, p2, clock=clock, tick=30.0),
+                    clock=clock, budget=500)
+        ev = {e["kind"] + e["company"]: e["text"] for e in doc["events"]}
+        self.assertIn("첫 현장 적용 2026-10-05 · 가입자 41명", ev["새 공사 현장현대제철"])
+        self.assertIn("첫 현장 적용 2026-10-02 · 가입자 77명", ev["새 공사 현장기아"])
+        self.assertIn("첫 현장 적용 2026-09-12, 가입자 12명", ev["새 공사 현장 묶음현대제철"])
+        self.assertIn("현대제철 순천공장", ev["새 자사 사업장현대제철"])
+        # 이미 아는 사업장 상세는 시간 한도로 남기고(다음 실행·채우기가 이어 받음) 그 사실을 적는다
+        self.assertIn("시간 한도 — 자사 사업장 상세 일부는 다음 실행에서", doc["checks"][0]["error"])
+        self.assertEqual(doc["checks"][0]["error"].count("시간 한도"), 1)
+
 
 class DeltaTier(unittest.TestCase):
     def test_small_rise_is_reference_small_drop_stays_b(self):
