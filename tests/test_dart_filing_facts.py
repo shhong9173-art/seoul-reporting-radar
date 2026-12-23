@@ -226,6 +226,13 @@ class Facts(unittest.TestCase):
         rows = table([["정정항목", "정정전", "정정후"], ["4. 채무보증내역 - 채무보증기간 - 시작일", "2026-08-13", "2026-12-22"],
                       ["4. 채무보증내역 - 채무보증기간 - 종료일", "2036-08-13", "2036-12-22"]])
         self.assertNotIn("material", f.correction([rows]))
+        # 12-23 운영: 두산에너빌리티 카자흐스탄 Shymkent 정정 — 종료일 2026-12-23 → '-'(납기 미정, 변경계약 협의 중)는 큰 변경
+        shym = table([["정정항목", "정정전", "정정후"], ["5. 계약기간 종료일", "2026-12-23", "-"]])
+        self.assertEqual(f.correction([shym]).get("material"), ["계약기간 종료일 미정으로 바뀜"])
+        self.assertEqual(f.material({"reason": "계약기간 종료일 변경", "changes": [["계약기간 종료일", "2026-12-23", "미정"]]}),
+                         ["계약기간 종료일 미정으로 바뀜"])
+        self.assertEqual(f.material({"reason": "x", "changes": [["계약기간 시작일", "2026-12-23", "-"]]}), [])   # 시작일은 뺀다
+        self.assertEqual(f.material({"reason": "x", "changes": [["계약기간 종료일", "-", "-"]]}), [])
         # 끝만 더 멀리 가면(길이가 늘면) 그대로 큰 변경
         self.assertEqual(f.range_change("계약기간", "2026-01-01~2027-01-01", "2026-02-01~2027-08-01")[1], "계약기간 끝 +7개월")
         longer = table([["정정항목", "정정전", "정정후"], ["5. 계약기간 - 시작일", "2026-01-01", "2026-02-01"],
