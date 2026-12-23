@@ -236,8 +236,15 @@ def from_triage(data):
                 continue
             receipt = x.get("officialReceiptNo")
             companies = beats_in(x.get("headline"), x.get("company"))
+            title = x.get("headline")
+            # 12-24 radar_clues: 「LS · 정기·주요공시 · [기재정정]타법인주식및출자증권취득결정(…)」 — 출입처 공시 접수 줄의 제목은
+            # 「회사 · 공시 분류 · 보고서명」(official_beat_triage_merge)이라 다른 DART 줄(「회사 · 보고서명」)과 달리 분류 꼬리표가 끼었다
+            if x.get("evidenceClass") == "beat_wide_official_receipt" and isinstance(title, str):
+                parts = title.split(" · ", 2)
+                if len(parts) == 3:
+                    title = f"{parts[0]} · {parts[2]}"
             out.append(clue(kind=None, source=str(x.get("source") or "공식").replace("_FILING", ""),
-                            title=x.get("headline"), url=x.get("sourceUrl"),
+                            title=title, url=x.get("sourceUrl"),
                             published=x.get("officialDate"), companies=companies,
                             tier=TIER_PUBLIC, signal=x.get("evidenceClass") or bucket,
                             note=x.get("officialFact"), receipt=receipt))
