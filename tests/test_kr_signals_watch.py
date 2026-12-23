@@ -1047,6 +1047,9 @@ class NpsVotes(unittest.TestCase):
         new = [x for x in items2 if x["isNew"]]
         self.assertEqual([x["companies"] for x in new], [["LG화학"]])
         self.assertEqual((new[0]["votes"], new[0]["agenda"][0]["reason"], top2, chk2["read"]), (["반대"], "독립성 훼손 우려", 706, 1))   # 이미 읽은 상세는 다시 안 읽음
+        self.assertEqual(chk2["kept"], 1)
+        _, _, chk3 = w.nps_votes(cfg, NOW + dt.timedelta(hours=16), {"npsVotes": items2, "npsTopNo": top2}, http(nps_routes({1: page}, det)))
+        self.assertEqual(chk3["kept"], 0)   # 12-23: 지난 실행에 처음 본 줄은 이번 실행 '신규'로 세지 않는다
 
     def test_more_pages_until_seen_and_failures_unconfirmed(self):
         cfg = flat_cfg()

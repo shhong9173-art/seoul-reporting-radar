@@ -1294,10 +1294,11 @@ def nps_votes(cfg, now, previous, http):
     if gap:
         errs.append(f"최신 {len(rows)}건 안에 지난 실행 번호가 없음 — 그 사이 일부 미확인")
     status = "failed" if errs and not rows else ("partial" if errs else "ok")
+    # 12-23: 실행 알림의 '신규'는 이번 실행에서 처음 본 줄만 센다 — 저장된 줄의 isNew는 남아 있어 12-01·02 줄이 매번 '신규 8'로 셌다
     # 맨 위 번호는 이번 목록 그대로 기억한다(글이 지워져 작아졌어도) — 지난 번호를 붙들면 지워진 글이 쌓여 언젠가 '다시 매겨짐'으로 잘못 본다
     top = max(r["no"] for r in rows) if rows else int((previous or {}).get("npsTopNo") or 0)
     return items, top, {"source": "국민연금 의결권 행사", "status": status, "listed": len(rows), "read": read,
-                        "kept": sum(1 for v in items if v.get("isNew")), **({"error": "; ".join(errs)} if errs else {})}
+                        "kept": sum(1 for v in items if v.get("isNew") and v.get("firstSeen") == stamp), **({"error": "; ".join(errs)} if errs else {})}
 
 
 def run(cfg, *, now, previous=None, http=None, kepco_key="", g2b_key=""):
