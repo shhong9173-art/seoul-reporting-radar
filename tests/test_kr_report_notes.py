@@ -66,6 +66,13 @@ class Notes(unittest.TestCase):
         self.assertFalse(any("지급보증" in x or "백지어음" in x for x in s["suit"]))
         self.assertEqual(s["consol"], ["신규 연결: Doosan GridTech LLC | 신규 설립", "연결 제외: 두산메카텍㈜ | 지분 매각"])
         self.assertEqual(n.sections("<TITLE>1. 사업의 개요</TITLE><P>본문</P>"), {})   # 못 찾은 대목은 키가 없다
+        # 12-24 HD현대일렉트릭: '나. 보증 및 약정 현황 (1) … 채무보증 및 이행보증 내역' 표는 소송 줄이 아니다
+        hde = ('<TITLE ATOC="Y">2. 우발부채 등에 관한 사항</TITLE><P>가. 중요한 소송사건</P>'
+               '<P>(1) 당사는 2025년 7월 한국전력공사를 상대로 처분 취소소송을 제기하였습니다.</P>'
+               '<P>나. 보증 및 약정 현황</P><P>(1) 보고서 작성기준일 현재 연결실체내 회사 등의 채무보증 및 이행보증 내역은 다음과 같습니다.</P>'
+               '<TABLE><TR><TD>HD Hyundai Electric China Co.,Ltd.</TD><TD>국민은행소주분행</TD><TD>운영자금</TD><TD>CNY 49,500</TD></TR></TABLE>'
+               '<TITLE ATOC="Y">3. 제재 등과 관련된 사항</TITLE><P>해당사항 없음</P>')
+        self.assertEqual(n.sections(hde)["suit"], ["(1) 당사는 2025년 7월 한국전력공사를 상대로 처분 취소소송을 제기하였습니다."])
         self.assertEqual(n.key_of("과징금 3억원 (2025.03.10)"), n.key_of("과징금 3.0억원 2025-03-10"))
 
     def test_suit_status_heading_and_none_only_section_are_found_12_24(self):
