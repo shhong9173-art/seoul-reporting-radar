@@ -413,8 +413,10 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
 
             # 새 공사·용역 현장: 위에서 읽은 상세(적용일·가입자·업종)를 붙여 A는 하나씩, B는 출입처별로 묶어서
             for company, recs in by_company_new.items():
+                # 12-23 운영: 투자 낱말(신축·신설) 현장도 첫 현장 적용이 1년 넘었으면(현대차 남양연구소 C지구 2023-10·11, 가입자 0명)
+                # 이번에 처음 잡혔을 뿐이라 A(직접 변화)가 아니라 B로 — 줄에는 '1년 넘은 현장, 이번에 처음 잡힘'이 붙는다
                 for r in [r for r in recs if r["tier"] == "A"]:
-                    emit(f"wf:proj:{r['id']}", "새 공사 현장", "A", company, latest, _project_line(r))
+                    emit(f"wf:proj:{r['id']}", "새 공사 현장", "B" if old_site(r) else "A", company, latest, _project_line(r))
                 # 1년 넘은 현장(이번에 처음 잡힘)은 묶음 뒤로 — 6곳만 보여 줄 때 실제 새 공사가 먼저 보이게
                 bs = sorted([r for r in recs if r["tier"] == "B"], key=old_site)
                 if bs:
