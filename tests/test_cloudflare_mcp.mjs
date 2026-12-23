@@ -9366,7 +9366,8 @@ test('인도 법인 공시(12-22): 보도 대조 낱말은 사건 낱말 — 인
   assert.deepEqual(chk('nse:land.pdf').alts.부지, ['부지', '땅', '용지', '토지']);
   assert.deepEqual(chk('nse:price.pdf').terms, ['인도', '가격 인상']);
   assert.deepEqual(chk('nse:rnd.pdf').terms, ['인도', '연구소']);
-  assert.deepEqual(chk('nse:misc.pdf').terms, ['인도', '인도법인']);
+  // 12-23: 사건을 못 고르면 사건 낱말 없음 — '인도'는 지명이라 보도 대조가 하지 않는다(대조 안 함)
+  assert.deepEqual(chk('nse:misc.pdf').terms, ['인도']);
   assert.deepEqual([chk('nse:mgmt.pdf').terms, chk('nse:resign.pdf').terms, chk('nse:board.pdf').terms], [['인도', '인사'], ['인도', '인사'], ['인도', '이사회']]);
   for (const w of ['선임', '사임', '교체', '임명']) assert.ok(chk('nse:resign.pdf').alts.인사.includes(w), w);
   for (const id of ['nse:land.pdf', 'nse:price.pdf', 'nse:rnd.pdf', 'nse:misc.pdf', 'nse:mgmt.pdf', 'nse:resign.pdf']) {

@@ -2518,9 +2518,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       : /plant|capacity|expansion|capex|capital expenditure/i.test(subj) ? '신설' : /price (?:increase|hike|revision)/i.test(subj) ? '가격 인상'
         : /\bR&D\b|research (?:and|&) development/i.test(subj) ? '연구소'
           : /board meeting/i.test(subj) ? '이사회' : MGMT.test(subj) ? '인사'
-            : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : '인도법인';
+            : /rating/i.test(subj) ? '신용등급' : /royalt|related party/i.test(subj) ? '로열티' : null;
+    // 12-23: 사건을 못 고른 공시(Updates·Clarification)에 '인도법인'을 붙이면 「현대차 인도법인 ○○」 기사가 다 맞는다 — 회사·지명뿐이라 사건 낱말 없음(대조 안 함)
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['india-filings'], { kind: e.kind ?? '인도 법인 공시', id: e.id, date: e.detectedAt, company: e.company,
-      fact: e.text, url: e.url, check: hint(e.company, ['인도', word], ['인도'], ['인도']) });
+      fact: e.text, url: e.url, check: hint(e.company, word ? ['인도', word] : ['인도'], ['인도'], ['인도']) });
   }
 
   // 굴뚝 자동측정(TMS): 사업장 가동 중단 신호·(14일 넘게 지켜본 뒤의) 새 배출구·새 사업장 A, 배출구 멈춤·목록에서 빠짐·재가동 B. 측정값만으로는 정지·정비·점검을 가르지 못한다.
