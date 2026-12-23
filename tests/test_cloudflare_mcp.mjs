@@ -30,7 +30,7 @@ import { nbimSection, usLinkLine, identityNote, beforeBuild, leadSpan, unchecked
 import { boardKey, factParts, groupSame, splitTop } from '../cloudflare/board.mjs';
 import { euProceedingLines } from '../cloudflare/ahead.mjs';
 import { aiUseLine, approxTokens, BATCH_MAX, batchMaxTokens, batchProblem, cleanOutput, cleanSummary, latinKept, llmText, LLM_MODELS, MT_MODEL, NEURONS_PER_M, numbersKept, numberValues, parseBatch, prescaleMoney, sumUses, trCacheKey } from '../cloudflare/translate.mjs';
-import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
+import { roJosa, eokWon, stackStopSince, g2bLateDays, gbHint, gbKoModels, gbDomesticPlace, us232Check, background, billHint, kstStamp, clipAt, convergence, convergenceRows, countForms, docAlert, hint, insolvencyWord, ktcHint, ktcNewDumping, maintenanceMemo, queryFact, stackSiteKey, usRecallHint, usRecallModels, kepcoHint, localHint, localWord, plantTokens, plantTown, radarItems, siteCity, splitByPlant, stackAlert, stackArea, stackHint, workforceHint, siteMust, zeroOnlyLongStop, mergeListingLines, foreignInitiation, lineDates} from '../cloudflare/digest.mjs';
 
 const ORIGIN = 'https://seoul-reporting-radar.shhong9173.workers.dev';
 const TOKEN = 'test-token-0123456789abcdef';
@@ -12492,6 +12492,11 @@ test('press-check hints: place words narrow the search but are marked, workforce
   const ph = workforceHint({ company: '현대차', kind: '새 공사 현장', text: '「현대자동차 남양연구소 C지구 인증내구2동 신축공사」' });
   assert.ok(ph.alts.착공.includes('신축') && ph.alts.착공.includes('개축'));
   assert.ok(!ph.alts.착공.includes('공사'));   // 공사비·한국전력공사에도 걸리는 맨 '공사'는 빼기
+  // 12-23 22:00: "현대차 착공"이 새만금 데이터센터 착공 기사를 맞췄다 — 현장의 시·군·사업장 낱말이 기사에 있어야 같은 현장
+  assert.deepEqual(workforceHint({ company: '현대차', kind: '새 공사 현장', text: '「현대자동차 남양연구소 C지구 인증내구2동 신축공사」 · 경기도 화성시 만세구 · 첫 현장' }).must, ['화성', '남양']);
+  assert.deepEqual(workforceHint({ company: '현대차', kind: '새 공사 현장 묶음', text: '현대차 이름이 든 새 공사 1건: 「HEC: 울산 현대자동차 카파엔진공장 개축공사」(첫 현장 적용 2025-07-01)' }).must, ['울산', '카파엔진']);
+  assert.ok(siteMust('「금호타이어함평공장정련동외철근콘크리트공사」').includes('함평'));
+  assert.equal(workforceHint({ company: '현대차', kind: '새 공사 현장', text: '…' }).must, undefined);   // 현장 낱말이 없으면 예전대로
   assert.deepEqual(wf('사업장 탈퇴', '…'), ['공장', '폐쇄']);
 });
 

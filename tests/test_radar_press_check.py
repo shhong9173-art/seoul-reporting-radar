@@ -502,6 +502,12 @@ class HeadlineRule(unittest.TestCase):
         self.assertEqual(r["verdict"], "미보도 후보")
         r = self.one(item, [art("현대차, 남양연구소 인증시험동 신축 착수", "2026-10-28")])
         self.assertEqual(r["verdict"], "관련 보도 있음")
+        # 12-23 22:00: 제목에 회사·착공이 있어도 다른 현장(새만금) — 현장 지명(화성·남양)이 필수 낱말
+        site = dict(item, check=dict(item["check"], must=["화성", "남양"]))
+        r = self.one(site, [art("현대차 새만금 10조 투자 본격화… AI데이터센터 내년 3월 착공", "2026-10-27")])
+        self.assertEqual(r["verdict"], "미보도 후보")
+        r = self.one(site, [art("현대차, 남양연구소 인증시험동 신축 착수", "2026-10-28")])
+        self.assertEqual(r["verdict"], "관련 보도 있음")
 
     def test_bill_story_must_name_the_sponsor(self):
         # 운영 10-31: 박덕흠 전기사업법 개정안이 박성훈 개정안 기사로 '관련 보도 있음'

@@ -877,11 +877,24 @@ export function correctionNote(cc) {
   return `정정 내용 보도 대조: ${cc.verdict}(채널 실패 등) · ${base}`;
 }
 const fixReason = (r) => (r ? ` · 사유 '${String(r).length > 40 ? `${String(r).slice(0, 39)}…` : r}'` : '');
+// 국민연금 공사 현장 줄(「현장 이름」 · 주소)에서 어느 현장인지 말해 주는 낱말 — 주소의 시·군, 현장 이름의 지명·공장 이름·연구소 앞 지명
+export function siteMust(text) {
+  const t = String(text ?? '');
+  const out = [cityOf(t)];
+  for (const [, name] of t.matchAll(/「([^」]+)」/g)) {
+    out.push(siteCity(name));
+    for (const p of plantTokens(name)) out.push(p.replace(/(?:공장|제철소|제련소|단지)$/, ''));
+    for (const m of name.matchAll(/([가-힣]{2})\s*(?:기술)?연구소/g)) out.push(m[1]);
+  }
+  return [...new Set(out.filter((w) => w && w.length >= 2))];
+}
 export function workforceHint(e) {
   // 12-23 운영: 국민연금 공사 현장(남양연구소 인증시험동·카파엔진공장 개축)이 「현대차 새만금 투자 본격화… AI 데이터센터 10조 투자」로
   // '관련 보도 있음' — 낱말 '공사'·'착공'이 따로 두 낱말로 세져, 제목에 회사만 있고 본문에 두 낱말이 있는 아무 건설 기사나 맞았다.
   // 공사 낱말은 한 묶음(착공)으로 — 제목에 공사 낱말이 있어야 관련 보도. 맨 '공사'는 공사비·한국전력공사에도 걸려 묶음에서 뺀다
-  if (/공사 현장/.test(e.kind)) return hint(e.company, ['착공']);
+  // 12-23 22:00 대조(#2472 뒤): 질의 "현대차 착공"이 「현대차 새만금 10조 투자 본격화… AI데이터센터 내년 3월 착공」을 맞췄다 — 회사·착공이
+  // 제목에 있어도 다른 현장이다. 현장 이름의 시·군·사업장(화성·남양·울산·카파엔진)을 필수 낱말로: 기사에 없으면 약한 근거
+  if (/공사 현장/.test(e.kind)) return hint(e.company, ['착공'], [], siteMust(e.text));
   if (/새 자사/.test(e.kind)) return hint(e.company, ['공장', '신설']);
   if (/탈퇴|빠짐/.test(e.kind)) return hint(e.company, ['공장', '폐쇄']);
   const m = /가입자 ([\d,]+)→([\d,]+)명/.exec(String(e.text ?? ''));
