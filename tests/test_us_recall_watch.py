@@ -569,3 +569,12 @@ class Tsbs(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TsbRuleTextTest(unittest.TestCase):
+    def test_rule_names_powertrain_words_that_make_service_bulletin_b_12_24(self):
+        # 12-24 화면: 엔진 오일 소모 TSB(26-EM-015H 등)가 B인데 규칙 줄은 안전 낱말(화재·시동 꺼짐·에어백…)만 적어 왜 B인지 안 보였다
+        text = "Certain vehicles equipped with internal combustion engines may exhibit higher-than-expected engine oil consumption."
+        self.assertEqual(tb.tier_of(text, {"Service Bulletin/Repair Instructions"}, {"현대차"}, 0), "B")
+        self.assertIn("엔진 오일 소모", tb.RULES[1])
+        self.assertIn("동력계통 낱말이 든 통신은 B", tb.RULES[1])
