@@ -983,11 +983,18 @@ def google(q, *, get=None):
 
 # ---------- judging ----------
 
+# 12-23: 증권사 리포트 기사는 증권사를 '○○證'으로 쓰거나 제목 끝에 「"…목표가 유지"-LS」로 붙인다(LS증권). 'LS'가 LS지주 이름이라
+# LS지주 타법인주식취득 정정의 보도 대조에 「LS證 "한국금융지주, 카디프생명 인수 재무 영향 미미…"」 같은 기사가 붙었다.
+# 이름 뒤에 '證'이 오거나 따옴표 뒤 '-이름'으로 끝나는 출처 표시는 회사 이름이 아니다
+BROKER_TAG = re.compile(r"(?<=[\"”'’])\s?-\s?[A-Za-z가-힣]+\s*$")
+
+
 def company_in_text(company, text):
     # Legal entity boundaries: 포스코 != 포스코인터내셔널; LS != LS전선.
     # Permit Korean particles only at a token end, not arbitrary suffixes.
+    text = BROKER_TAG.sub("", str(text or ""))
     for name in aliases(company):
-        pattern = r"(?<![A-Za-z0-9가-힣])" + re.escape(name) + r"(?:(?:에서는|으로|에서|에게|에도|까지|부터|은|는|이|가|의|을|를|와|과|도|에|로))?(?![A-Za-z0-9가-힣])"
+        pattern = r"(?<![A-Za-z0-9가-힣])" + re.escape(name) + r"(?:(?:에서는|으로|에서|에게|에도|까지|부터|은|는|이|가|의|을|를|와|과|도|에|로))?(?![A-Za-z0-9가-힣證])"
         if re.search(pattern, text, re.I):
             return True
     return False
