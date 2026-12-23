@@ -732,7 +732,11 @@ def compare(kind, cur, prev_docs, n_listed, fix=None):
             lines.append(f"같은 계약상대의 다른 계약 직전 공시 {day_of(m['date'])}(접수 {m['rcept_no']}, {other}){money}")
         else:
             change = ""
-            if a_now and a_prev:
+            if a_now and a_prev and a_now == a_prev:
+                # 12-24 단독 화면: 두산에너빌리티 Shymkent 정정(종료일만 바뀜)이 '1,205,568,000,625원(약 1.21조원) → 같은 금액(+0.0%)'으로
+                # 금액이 바뀐 것처럼 읽혔다 — 같으면 같다고 적는다
+                change = ": 금액 그대로 " + won(f"{a_now:,}")
+            elif a_now and a_prev:
                 pct = (a_now - a_prev) / a_prev * 100
                 change = ": " + won(f"{a_prev:,}") + " → " + won(f"{a_now:,}") + (f"({pct:+.1f}%)" if abs(pct) < 1 else f"({pct:+.0f}%)")
             label = "같은 계약(계약일·계약명 같음)" if kind == "공급계약" and other is not None else SAME_LABEL.get(kind, '같은 상대')
