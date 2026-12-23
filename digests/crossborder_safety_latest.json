@@ -1,17 +1,75 @@
 {
-  "generatedAt": "2026-12-23T10:45:40.996134+09:00",
+  "generatedAt": "2026-12-23T19:31:33.795255+09:00",
   "source": "NHTSA ODI full post-2010 recall archive",
   "sourceUrl": "https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip",
   "archiveLatestReceived": "2026-12-18",
   "lookbackDays": 45,
-  "recentSourceRowsExamined": 1439,
-  "beatRows": 2,
-  "campaignCount": 1,
+  "recentSourceRowsExamined": 1676,
+  "beatRows": 32,
+  "campaignCount": 2,
   "status": "official_us_recalls_to_review",
   "domesticSourceStatus": "not_connected",
   "firstSeenWarning": "Initial run is a baseline, not newly published scoops",
   "confirmedScoops": 0,
   "leads": [
+    {
+      "id": "26V825000",
+      "officialDate": "20261216",
+      "makes": [
+        "GENESIS",
+        "HYUNDAI"
+      ],
+      "models": [
+        {
+          "model": "GV60",
+          "year": "2026"
+        },
+        {
+          "model": "GV60",
+          "year": "2027"
+        },
+        {
+          "model": "GV60 MAGMA",
+          "year": "2027"
+        },
+        {
+          "model": "IONIQ 6 N",
+          "year": "2027"
+        },
+        {
+          "model": "PALISADE",
+          "year": "2026"
+        },
+        {
+          "model": "PALISADE HYBRID",
+          "year": "2026"
+        }
+      ],
+      "modelCount": 6,
+      "component": "SUSPENSION:REAR",
+      "defect": "Hyundai Motor America (Hyundai) is recalling certain 2026 Hyundai Palisade Hybrid, Hyundai Palisade, 2026-2027 Genesis GV60, 2027 Genesis GV60 Magma, and Hyundai Ioniq 6 N vehicles. Due to a manufacturing error, the rear lower control arms may crack and fracture, which can result in a loss of vehicle handling and control.",
+      "consequence": "A loss of vehicle handling and control increases the risk of a crash.",
+      "remedy": "Dealers will inspect and replace the control arms and perform a vehicle alignment, as necessary, free of charge. Owner notification letters are expected to be mailed February 14, 2027. Owners of Hyundai vehicles may contact Hyundai customer service at 1-855-371-9460. Genesis owners may contact Genesis customer service at 844-340-9741. Hyundai's recall number for this recall is 312 and Genesis' recall number is 037G. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov beginning December 21, 2026.",
+      "flags": [],
+      "priorityScore": 40,
+      "sourceUrl": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V825000",
+      "reportSearchUrl": "https://www.nhtsa.gov/recalls?nhtsaId=26V825000",
+      "officialEvidence": "NHTSA US recall record only",
+      "usRecallExists": true,
+      "part573ChronologyVerified": false,
+      "koreanIncidentVerified": false,
+      "koreanPartMatchVerified": false,
+      "koreanRecallChecked": false,
+      "priorCoverageChecked": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "mustCheck": [
+        "Open complete Part 573 chronology and search Korea / thermal event; no claim until original text verified",
+        "Compare exact seat/component part numbers and specifications of Korea-sold variants",
+        "Check Korea recall and free repair in car.go.kr and ask KATRI/MOLIT if inaccessible",
+        "Check domestic/overseas news for the same angle; US recall itself is not exclusive"
+      ]
+    },
     {
       "id": "26V766000",
       "officialDate": "20261119",
