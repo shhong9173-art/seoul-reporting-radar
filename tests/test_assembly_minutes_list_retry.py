@@ -48,9 +48,11 @@ class ListRetry(unittest.TestCase):
     def test_dead_server_stops_retrying_after_budget(self):
         errors, waits, calls = self.run_with(10 ** 6)
         self.assertEqual(waits.count(w.LIST_RETRY_WAIT), w.LIST_RETRIES)
-        self.assertEqual(calls, w.LOOKBACK_DAYS + 1 + w.LIST_RETRIES)
+        # 12-23: 잇달아 LIST_OUTAGE_STOP번 닿지 않으면 남은 날짜는 묻지 않는다(날짜마다 오류는 그대로 남아 '실패')
+        self.assertEqual(calls, w.LIST_OUTAGE_STOP + w.LIST_RETRIES)
         self.assertEqual(len(errors), w.LOOKBACK_DAYS + 1)
-        self.assertTrue(all("ConnectionError" in e for e in errors))
+        self.assertTrue(all("ConnectionError" in e for e in errors[:w.LIST_OUTAGE_STOP]))
+        self.assertTrue(all("건너뜀" in e for e in errors[w.LIST_OUTAGE_STOP:]))
 
     def test_api_error_code_is_not_retried(self):
         waits = []
