@@ -55,6 +55,9 @@ WIDGET_CAP = 5
 AHEAD_DAYS = 14          # 달력에서 오늘부터 이만큼 앞 회의까지 상세를 읽는다
 STUCK_RUNS = 3           # 12-17: 같은 회의 상세가 이만큼 넘게 연속으로 안 읽히면 원천 오류로 보고 위원회 상태에 안 센다
 DETAIL_BUDGET = 120      # 한 실행에 읽는 회의 상세 상한(2초 간격 — 4분 남짓). 남은 회의는 다음 실행에
+# 12-23: 12-18·12-21·12-22·12-23(KST) 수동 실행 네 번이 작업 한도 15분에 걸려 취소됐다(저장도 못 함). 성공한 실행도 12-22 09:13은 상세 123건에
+# 12분 40초(건당 6초 남짓) — 사이트가 조금만 느려도 넘는다. 상세 읽기를 이만큼(초) 쓰면 남은 상세는 다음 실행으로 넘기고 지금까지 읽은 것을 저장한다
+TIME_BUDGET = 600
 BROWSER_FRESH_HOURS = 30  # 이보다 오래된 달력 수집은 '오래됨'(그래도 회의 번호는 쓴다 — 72시간까지)
 BROWSER_USE_HOURS = 72
 
@@ -223,7 +226,8 @@ def line(n):
             + (FINE_NOTE if fine else " · 노동위 회의 일정(공개) — 사건명은 신청 주장, 내용·결정은 위원회·당사자 확인"))
 
 
-def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None, holidays=None):
+def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None, holidays=None, clock=time.monotonic):
+    started = clock()
     if get is None:
         import requests
         session = requests.Session()
@@ -259,6 +263,7 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
             counts[k] = int((prev.get("counts") or {}).get(k) or 0)
     first = True
     rest = rest_day(now, holidays)
+    late = 0  # 시간 한도로 다음 실행에 넘긴 상세 수(오늘 회의 + 앞으로 회의)
     retries = WIDGET_RETRY_BUDGET  # 사이트가 통째로 느리면 위원회마다 다시 묻다 작업 한도(15분)를 넘는다 — 한 실행 다시 묻기 횟수 상한
     for slug, cname in COMMISSIONS:
         if not first:
@@ -299,7 +304,7 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
         extra = [m for m in cal.get(cname, []) if (m["mtgId"], m["mtgSn"]) not in have]
         extra.sort(key=lambda m: m["mtgYmd"])
         ms = ms + extra
-        bad, stuck = 0, 0
+        bad, stuck, put_off = 0, 0, 0
         for m in ms:
             key = keyof(m)
             ymd = m["mtgYmd"] or today
@@ -307,6 +312,11 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
             if key in seen and not (ymd == today and "@" in str(seen[key]) and str(seen[key]).split("@")[1] < today):
                 continue
             if ymd > today and key not in allowed:
+                continue
+            if clock() - started >= TIME_BUDGET:
+                late += 1
+                if ymd <= today:
+                    put_off += 1   # 오늘 회의를 못 읽음 — 위원회 상태는 일부(다음 실행에 읽는다, 0건 아님)
                 continue
             info, how = None, None
             # 11-03 첫 운영 실행: 상세 43건 중 2건 읽기 실패 — 오늘 회의만 보이므로 다음 날 다시 읽을 수 없다. 한 번만 더(5초 뒤) 묻는다.
@@ -371,7 +381,8 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
         quiet_ok = (not widget and not widget_error and not rest and cal_state.get(cname, {}).get("status") == "ok" and not cal_today)
         if widget_error:
             bad_note = f"첫 화면 조회 실패({widget_error}) — 달력 회의만 읽음" + (f", 회의 상세 {bad}건 읽기 실패" if bad else "")
-        checks.append({"source": cname, "status": "ok" if not bad and not widget_error else "partial", "returned": widget,
+        late_note = f"시간 한도({TIME_BUDGET // 60}분)로 오늘 회의 상세 {put_off}건 다음 실행에" if put_off else ""
+        checks.append({"source": cname, "status": "ok" if not bad and not widget_error and not put_off else "partial", "returned": widget,
                        # 11-21 토요일 push 실행: 첫 화면 0줄이 '형식 변경 의심 6곳'으로 떴다 — 쉬는 날 0줄은 형식 감시에 안 센다(screen.mjs returnedWatch)
                        **({"restDay": True} if rest else {}),
                        **({"calendar": len(cal.get(cname, [])), "calendarToday": cal_today} if covered else {}),
@@ -380,13 +391,15 @@ def run(now, previous=None, get=None, sleep=time.sleep, rules=None, browser=None
                        **({"note": f"첫 화면 {WIDGET_CAP}건 상한 — 뒤 회의가 빠졌을 수 있음"} if capped else {}),
                        **({"stuck": stuck, "stuckNote": f"원천에서 안 열리는 회의 상세 {stuck}건({STUCK_RUNS}번 넘게 연속 실패 — 원천 쪽 오류로 보고 상태에 안 셈)"}
                           if stuck else {}),
-                       **({"error": bad_note} if widget_error else {"error": f"회의 상세 {bad}건 읽기 실패"} if bad else {})})
+                       **({"error": bad_note} if widget_error else {"error": f"회의 상세 {bad}건 읽기 실패"} if bad else {}),
+                       **({"error": ((bad_note + " · ") if widget_error else (f"회의 상세 {bad}건 읽기 실패 · " if bad else "")) + late_note,
+                           "putOff": put_off} if put_off else {})})
     keep = (now - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
     ok = sum(1 for c in checks if c["status"] == "ok")
     status = "complete" if ok == len(checks) else "failed" if not any(c["status"] in ("ok", "partial") for c in checks) else "partial"
     names = [name for _, name in COMMISSIONS]
     calendar = {"status": "unset" if not cal_state else "ok" if all(cal_state.get(x, {}).get("status") == "ok" for x in names) else "partial",
-                "ahead": AHEAD_DAYS, "meetings": sum(len(v) for v in cal.values()), "left": left,
+                "ahead": AHEAD_DAYS, "meetings": sum(len(v) for v in cal.values()), "left": left, "late": late,
                 "fetchedAt": max((v.get("fetchedAt") or "" for v in cal_state.values()), default=None),
                 "missing": [x for x in names if cal_state.get(x, {}).get("status") not in ("ok", "stale")],
                 "stale": [x for x in names if cal_state.get(x, {}).get("status") == "stale"]}
@@ -428,7 +441,8 @@ def main():
     print(f"::notice title=kr-labor::상태 {doc['status']} · 오늘 회의 {c['meetings']} · 오늘 읽은 상세(그날 누적) {c['details']} · 사건(누적) {c['cases']}"
           f"(조정 {c['조정 사건']}) · 출입처 새 이벤트 {len(new)} · 위원회 정상 {sum(1 for x in doc['checks'] if x['status'] == 'ok')}/{len(doc['checks'])}"
           f" · 5건 상한 {sum(1 for x in doc['checks'] if x.get('note'))}곳 · 달력 {doc['calendar']['status']}(회의 {doc['calendar']['meetings']}"
-          f", 이번 실행 미리 읽음 {c.get('ahead', 0)}, 남김 {doc['calendar']['left']})")
+          f", 이번 실행 미리 읽음 {c.get('ahead', 0)}, 남김 {doc['calendar']['left']})"
+          f" · 시간 한도로 넘긴 상세 {doc['calendar']['late']}")
     if not token:
         print("::warning title=kr-labor-push::MCP_ACCESS_TOKEN 미설정 — 결과를 저장하지 않음")
         return

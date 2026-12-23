@@ -161,6 +161,26 @@ class Run(unittest.TestCase):
         self.assertEqual({e["caseNo"]: e["word"] for e in doc4["events"]}, {"2026조정88": "노동쟁의", "2026부노41": "부당노동행위", "2026부해900": "부당징계"})
         self.assertEqual(len(doc2["notices"]), 3)
 
+    def test_time_budget_puts_off_details_and_still_saves_12_23(self):
+        # 12-23: 사이트가 느린 날 상세를 다 읽다 작업 한도 15분에 걸려 취소됐다(저장도 못 함) — 시간 한도를 넘으면 남은 상세는 다음 실행에
+        get, calls = site()
+        read = lambda: [u for u in calls if "detail.do" in u]  # noqa: E731
+        doc = w.run(NOW, None, get=get, sleep=lambda s: None, clock=lambda: w.TIME_BUDGET if read() else 0)
+        self.assertEqual(len(read()), 1)                          # 중앙 상세 하나만 읽고 멈춤
+        self.assertEqual(doc["status"], "partial")
+        self.assertEqual(doc["calendar"]["late"], 2)
+        late = {c["source"]: c for c in doc["checks"] if c.get("putOff")}
+        self.assertEqual(sorted(late), ["경북지방노동위원회", "전남지방노동위원회"])
+        self.assertEqual(late["경북지방노동위원회"]["status"], "partial")
+        self.assertEqual(late["경북지방노동위원회"]["error"], "시간 한도(10분)로 오늘 회의 상세 1건 다음 실행에")
+        self.assertEqual(sorted(e["caseNo"] for e in doc["events"]), ["2026부노41", "2026부해900"])
+        # 다음 실행: 넘긴 상세만 읽고 이벤트를 마저 낸다
+        get2, calls2 = site()
+        doc2 = w.run(NOW + dt.timedelta(hours=1), doc, get=get2, sleep=lambda s: None, clock=lambda: 0)
+        self.assertEqual(len([u for u in calls2 if "detail.do" in u]), 2)
+        self.assertEqual((doc2["status"], doc2["calendar"]["late"]), ("complete", 0))
+        self.assertEqual(sorted(e["caseNo"] for e in doc2["events"]), ["2026부노41", "2026부해900", "2026조정88"])
+
     def test_same_case_next_meeting_is_alerted_again_with_prior_dates(self):
         # 조정은 1차·2차 회의가 따로 열리고 마지막 회의에서 조정 중지·성립이 난다 — 같은 사건번호가 다른 날 다시 나오면 다시 알리고 앞선 회의 날짜를 붙인다
         doc = w.run(NOW, None, get=site()[0], sleep=lambda s: None)
