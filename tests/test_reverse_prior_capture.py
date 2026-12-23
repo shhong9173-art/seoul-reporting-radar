@@ -683,6 +683,19 @@ class Capture(unittest.TestCase):
             v, best, _ = r.match({"title": title, "companies": ["기아"], "published": "2026-12-22T14:45:00+09:00"}, items)
             self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "grts:4916"), title)
 
+    def test_duty_word_does_not_tie_emission_breach_to_business_transfer_filing_12_24(self):
+        # 12-24 역추적(실제 제목): 대기오염물질 자가측정 의무 위반 기사가 여천NCC 영업양수 공시(의무공시 머리말)와 '공장·생산·의무'로 묶였다
+        items = [r.mem("dart-counterparty", "dcp:20261211000418", ["한화솔루션"],
+                       ("타사 공시 · 자산·영업·지분 거래 상대 여천NCC 공시 「주요사항보고서(영업양수결정)」(20261211) — 한화솔루션이 거래 상대 · "
+                        "금액 901,700,000,000원 · 원문 「영업양수 결정 1. 양수영업 에틸렌 생산 공장 … 거래소 의무공시」"), "2026-12-11T16:50:00+09:00")]
+        v, _, _ = r.match({"title": "[단독] 한화솔루션 여수공장, 대기오염물질 자가측정 의무 또 위반해 과...", "companies": ["한화솔루션"],
+                           "published": "2026-12-23T16:08:00+09:00"}, items)
+        self.assertEqual(v, "같은 회사 항목만")
+        # 영업양수 기사는 그대로 잇는다
+        v, best, _ = r.match({"title": "[단독] 한화솔루션, 여천NCC 에틸렌 공장 영업양수", "companies": ["한화솔루션"],
+                              "published": "2026-12-23T16:08:00+09:00"}, items)
+        self.assertEqual((v, best["id"]), ("먼저 잡은 후보", "dcp:20261211000418"))
+
     def test_same_article_other_headline_counts_once_12_01(self):
         trace = {"items": [
             {"articleId": "n1", "title": "[단독] 정유사 44조원 담합 심의, 내년으로 미뤄져…SK·HD현대오일뱅크 기한 연장 요청", "published": "2026-10-28T09:34:00+09:00",
