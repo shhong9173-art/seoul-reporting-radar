@@ -16163,3 +16163,32 @@ test('insolvency notices of one firm on one day under two case numbers fold into
   assert.equal(rows[0].caseNos, undefined);   // 원본 줄은 바꾸지 않는다
   assert.equal(foldInsolvency([{ ...base, posted: undefined, caseNo: 'a' }, { ...base, posted: undefined, caseNo: 'b' }]).length, 2);   // 게시일 모르면 묶지 않는다
 });
+
+test('trade remedies: a court-decision notice gets no ITC-injury or CIT-filing deadline (12-24)', async () => {
+  // 12-24 radar_today: 「Forged Steel Fluid End Blocks From Germany: Notice of Court Decision Not in Harmony …; Notice of Amended Final Determination;
+  // Notice of Amended Order」에 'ITC 최종 피해 판정은 상무부 최종 뒤 45일 안 — 긍정이면 부과 명령'이 붙었다(명령은 이미 있다)
+  const opts = PRIVATE();
+  const at = '2026-10-25T07:40:00+09:00';
+  const base = { stage: '최종 판정', date: '2026-10-24', named: [{ company: '현대제철', mentions: 1, lines: ['Hyundai Steel'] }],
+    rateTable: { kind: '반덤핑', rates: {}, othersRate: null, rows: 0 }, firstSeen: at };
+  const rows = [
+    { ...base, id: 'fr:2026-26339', url: 'https://www.federalregister.gov/d/2026-26339', thirdCountry: true,
+      title: 'Forged Steel Fluid End Blocks From Germany: Notice of Court Decision Not in Harmony With the Final Determination of Antidumping Investigation; Notice of Amended Final Determination; Notice of Amended Order' },
+    { ...base, id: 'fr:2026-26340', url: 'https://www.federalregister.gov/d/2026-26340',
+      title: 'Welded Line Pipe From the Republic of Korea: Notice of Court Decision Not in Harmony With the Final Results of Antidumping Duty Administrative Review; Notice of Amended Final Results' },
+    { ...base, id: 'fr:2026-26341', url: 'https://www.federalregister.gov/d/2026-26341',
+      title: 'Van-Type Trailers and Subassemblies Thereof From Mexico: Final Affirmative Determination of Sales at Less Than Fair Value', thirdCountry: true },
+  ];
+  await worker.fetch(new Request(ORIGIN + '/ingest/trade-remedy', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'trade_remedy/v1', generatedAt: at, checks: [], quotas: [], events: [], federalRegister: rows }) }), opts.env, {});
+  const t = (await call('radar_today', { hours: 72 }, opts)).text;
+  const block = (id) => t.split(/\n- /).find((s) => s.includes(`id fr:${id}`)) ?? '';
+  for (const id of ['2026-26339', '2026-26340']) {
+    const s = block(id);
+    assert.match(s, /〔기사 준비〕 다음 절차: 법원\(CIT·CAFC\) 판결을 따르는 상무부 고시\(10-24 게재\) — 새 판정이 아니라 ITC 피해 판정·CIT 제소 기한과 무관/, id);
+    assert.match(s, /물을 것: 회사: 판결로 바뀐 세율과 환급·추가 정산 규모 · 상대측 항소 여부/, id);
+    assert.doesNotMatch(s, /ITC 최종 피해 판정은|제소 기한은 게재/, id);
+  }
+  // 원심 최종 판정은 그대로 ITC 절차를 적는다
+  assert.match(block('2026-26341'), /다음 절차: ITC 최종 피해 판정은 상무부 최종\(10-24\) 뒤 보통 45일 안\(12-08 무렵\)/);
+});

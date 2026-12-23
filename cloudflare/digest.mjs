@@ -1668,6 +1668,13 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const day = /^\d{4}-\d{2}-\d{2}/.test(String(x.date ?? '')) ? String(x.date).slice(0, 10) : null;
     if (!day) return {};
     const plus = (n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(5, 10);
+    // 12-24 radar_today: 독일산 단조 유체 끝 블록 「Notice of Court Decision Not in Harmony with the Final Determination of Antidumping
+    // Investigation; Notice of Amended Final Determination; Notice of Amended Order」(2026-26339)에 'ITC 최종 피해 판정은 상무부 최종 뒤
+    // 45일 안 — 긍정이면 부과 명령'이 붙었다. 법원 판결을 따르는 상무부 고시는 원심 판정이 아니다(명령은 이미 있다 — ITC 절차·CIT 제소 기한과 무관)
+    if (/Court Decision|Not in Harmony/i.test(t)) {
+      return { next: `법원(CIT·CAFC) 판결을 따르는 상무부 고시(${day.slice(5)} 게재) — 새 판정이 아니라 ITC 피해 판정·CIT 제소 기한과 무관 · '수정 판정·수정 명령'이 함께 실렸으면 바뀐 세율과 적용 시점은 관보 본문 확인`,
+        ask: '회사: 판결로 바뀐 세율과 환급·추가 정산 규모 · 상대측 항소 여부' };
+    }
     const review = /administrative review/i.test(t);
     const invest = /investigation|less[- ]than[- ]fair[- ]value|affirmative (?:preliminary|final) determination/i.test(t) && !review;
     if (x.stage === '예비 판정' && review) {
