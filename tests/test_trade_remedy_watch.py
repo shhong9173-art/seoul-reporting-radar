@@ -2023,6 +2023,31 @@ class ThirdCountry(unittest.TestCase):
         self.assertEqual({r["id"] for r in again} & {"fr:2026-31001", "fr:2026-29001"}, {"fr:2026-31001", "fr:2026-29001"})
         self.assertTrue({r["id"]: r for r in again}["fr:2026-29001"]["baseline"])
 
+    def test_beat_name_only_in_a_cited_court_case_is_not_a_beat_company_12_24(self):
+        # 12-24 운영: 독일산 단조 블록 판결 고시(2026-26339)가 판례 인용 속 'Hyundai Steel'로 '본문에 현대제철' B가 됐다
+        self.third["results"].append(self.doc("2026-26339", "Forged Steel Fluid End Blocks From Germany: Notice of Court Decision Not in Harmony "
+                                              "with the Final Determination of Antidumping Investigation", "2026-10-21"))
+        self.bodies["2026-26339"] = ("<pre>Commerce's reliance on the decision of the U.S. Court of Appeals for the Federal Circuit (Federal Circuit) in Hyundai Steel and\n"
+                                     "Hyundai Steel Co., Ltd. v. United States, 19 F.4th 1346, 1352 (Fed. Cir. 2021) (Hyundai Steel)).\n"
+                                     "In Hyundai Steel, the court held that Commerce may consider the particular market situation.\n"
+                                     "BGH Edelstahl Siegen GmbH 4.79\n</pre>")
+        rows, _, _ = w.federal_register(NOW, {"federalRegister": [{"id": "fr:x", "title": "x"}]}, get=self.get, sleep=lambda s: None, third_query=True)
+        self.assertNotIn("fr:2026-26339", {r["id"] for r in rows})
+        checked = w.federal_register.third["checked"]
+        self.assertIn("2026-26339", checked)
+        # 같은 이름이 세율 줄에도 나오면 출입처 이름으로 센다(인용 줄만일 때만 뺀다)
+        self.assertEqual([n["company"] for n in w.named_companies(self.bodies["2026-26339"] + "\nHyundai Steel Co., Ltd. 3.10\n", third=True)], ["현대제철"])
+        # 제목에 한국이 든 고시는 그대로(그 회사 자기 사건의 판결일 수 있다)
+        self.assertEqual([n["company"] for n in w.named_companies(self.bodies["2026-26339"])], ["현대제철"])
+        # 이 규칙 전에 이름을 저장해 둔 다른 나라산 줄은 한 번 다시 읽어 걸러낸다
+        old = {"id": "fr:2026-26339", "date": "2026-10-21", "title": self.third["results"][-1]["title"], "thirdCountry": True,
+               "koreaInTitle": False, "omnibus": False, "named": [{"company": "현대제철", "lines": ["x"], "mentions": 3}]}
+        self.calls.clear()
+        again, _, _ = w.federal_register(NOW, {"federalRegister": rows + [old], "frThirdChecked": checked}, get=self.get, sleep=lambda s: None, third_query=True)
+        self.assertIn(("BODY", "2026-26339"), self.calls)
+        self.assertNotIn("fr:2026-26339", {r["id"] for r in again})
+        self.assertEqual([c for c in self.calls if c[0] == "BODY" and c[1] != "2026-26339"], [])   # 새 규칙으로 읽은 줄은 다시 안 읽는다
+
     def test_third_country_deadlines_go_to_the_calendar_with_their_own_case_number(self):
         rows, _, _ = w.federal_register(NOW, {"federalRegister": [{"id": "fr:x", "title": "x"}]}, get=self.get, sleep=lambda s: None, third_query=True)
         sol = {r["id"]: r for r in rows}["fr:2026-31001"]
