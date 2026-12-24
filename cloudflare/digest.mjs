@@ -3257,6 +3257,26 @@ const PRESS_LEAD_DAYS = 3;   // scripts/radar_press_check.py LEAD_DAYS — 항�
 const PRESS_RANK = { '미보도 후보': 0, 미확인: 1, '관련 보도 있음': 2, '같은 수치 선행': 2 };
 // 항목마다 자기 대조 시각을 쓴다(11-09: 11-05 강관·후판 관보 항목은 72시간 대조 범위를 벗어나 08:50에 다시 대조되지 않았는데,
 // 이전 결과(바뀌기 전 낱말 '현대제철 관세 보조금')가 '자동 11-09 08:50'으로 보였다).
+// 알림 직전 네이버 대조·자동 대조(radar_press_check.GENERIC)에서 사건 낱말로 치지 않는 흔한 말
+const EVENT_GENERIC = new Set(['미국', '공장', '계약']);
+// 12-24: 대조 힌트는 있는데 사건 낱말(흔한 말·지명을 뺀 낱말)이 없으면 자동 대조(radar_press_check.event_words)가 보지 않는다 — 국회 법안은 예외
+// (12-24 운영: 인도 법인 'Additional details' 공시(B, 12-22 21:09)는 힌트가 '인도'뿐이라 세 번 실행이 지나도 '아직 대조 전(다음 자동 대조 …)'으로 떴다)
+export const noEventWords = (x) => {
+  const c = x?.check;
+  if (!c || typeof c !== 'object' || x.watch === WATCHES.find((w) => w.feed === 'assembly-bills')?.label) return false;
+  const places = new Set((c.places ?? []).map(String));
+  return !(c.terms ?? []).map(String).some((t) => t.trim() && !EVENT_GENERIC.has(t) && !places.has(t));
+};
+// 마지막 자동 보도 대조 뒤에 잡힌 항목(대조 낱말이 있어 다음 대조가 볼 것). 날짜만 있는 항목은 그날 00시(KST)로 본다.
+export function notYetChecked(x, pressAt) {
+  const p = Date.parse(pressAt ?? '');
+  const hint = x?.check;
+  if (!Number.isFinite(p) || !hint || typeof hint !== 'object' || !hint.who || !(hint.terms ?? []).length || noEventWords(x)) return false;
+  const d = String(x.date ?? '');
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T00:00:00+09:00`) : Date.parse(d);
+  return Number.isFinite(t) && t > p;
+}
+
 export function pressLines(r, stamp, docAt, fact = '', itemDate = '', check = null) {
   if (!r) return [];
   const at = Date.parse(r.checkedAt ?? '');
@@ -4210,8 +4230,12 @@ export async function radarTodayText(ctx, args) {
       // 12-13: 단독 후보 심사 줄은 자동 대조(radar-check) 대상이 아니고 심사 자체의 보도 대조 결과를 갖는다 — 그 결과도 센다
       // (12-13 00:23 화면: A 머리 '미보도 후보 0'인데 아래 단독 후보 심사 3줄이 모두 「보도 대조 '미보도 후보'」)
       const n = (v) => rows.filter((x) => (checked.get(String(x.id))?.verdict ?? (x.watch === WATCHES[0].label ? x.verdict : undefined)) === v).length;
-      const none = rows.filter((x) => x.watch !== WATCHES[0].label && !checked.has(String(x.id))).length;
-      add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')} · 대조 안 함 ${none} — 미보도 후보부터)`);
+      // 12-24 12:49 화면: 12:20에 잡힌 롯데케미칼 여수1공장 굴뚝 B(대조 낱말 있음)가 08:50 대조 뒤라 '대조 안 함 1'로 셌다 — 12:50 대조가 볼
+      // 항목이다. 마지막 대조 뒤 잡힌 항목은 '대조 전'으로 따로 센다(대조 낱말이 없거나 그 앞에 잡혔는데 빠진 것만 '대조 안 함')
+      const unchecked = rows.filter((x) => x.watch !== WATCHES[0].label && !checked.has(String(x.id)));
+      const early = unchecked.filter((x) => notYetChecked(x, press.generatedAt)).length;
+      const none = unchecked.length - early;
+      add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')}${early ? ` · 대조 전 ${early}(그 뒤 잡힘 — 다음 자동 대조에)` : ''} · 대조 안 함 ${none} — 미보도 후보부터)`);
     }
     for (const x of rows.slice(0, limit)) {
       const when = x.date ? `${String(x.date).length > 10 ? kstStamp(x.date) : x.date} · ` : '';
@@ -4223,6 +4247,9 @@ export async function radarTodayText(ctx, args) {
       if (x.next) block.push(`   〔기사 준비〕 다음 절차: ${x.next}`);
       if (x.ask) block.push(`   물을 것: ${x.ask}`);
       block.push(...pressLines(checked.get(String(x.id)), kstStamp(press?.generatedAt), press?.generatedAt, x.fact, x.date, x.check));
+      if (press && !press.broken && !checked.has(String(x.id)) && notYetChecked(x, press.generatedAt)) {
+        block.push(`   보도 대조: 아직 안 함 — 마지막 자동 대조(${kstStamp(press.generatedAt)}) 뒤 잡힘 · 다음 대조(평일 08:50·12:50·18:50·주말 21:00)에 봄, 급하면 news_check`);
+      }
       const w = d.wrote?.get(String(x.id));
       block.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${viaAka(judged, x.id, x.aka) ? ` 〔판정: ${viaAka(judged, x.id, x.aka)}〕` : ''}${ledgerMark(x)}${w ? ` 〔기자 기사(자동 대조) ${String(w.published).slice(5, 10)} 「${String(w.title).slice(0, 40)}」〕` : ''}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}${x.leadFrom ? ' 〔취재 단서 — 감시 등급 A였지만 단독 후보에서 내림(11-18)〕' : ''}`);
       const size = block.reduce((a, l) => a + l.length + 1, 0);
