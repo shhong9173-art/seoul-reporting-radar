@@ -175,8 +175,11 @@ def correction(documents):
                     continue
                 # 12-24 운영: LS일렉트릭 20261223800475 정정 표 아래 한 칸 글 「금번 계약금액 변경은 … 수입신고인을 LS ELECTRIC AMERICA로
                 # 변경한 데 따른 것 … 공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다」 — 줄에는 '계약금액 -16.4%'만 남아 감액 기사처럼 읽혔다
-                if seen and note is None and len(cells) == 1 and not row[0].get("nested") and NOTE_SENTENCE.search(plain(cells[0])):
-                    note = sentences(plain(cells[0]), 220)
+                # 정정 표 바로 아래 첫 한 칸만 설명으로 본다. 12-24 운영: LS 20261221800127(계약기간 종료일 정정)은 그 칸이 '-'(설명 없음)였는데
+                # 더 아래 본문 '9. 기타 투자판단과 관련한 중요사항' 칸(「최근 매출액은 2022년 말 … 기준임」)을 정정 설명으로 붙였다
+                if seen and note is None and len(cells) == 1 and not row[0].get("nested"):
+                    text = plain(cells[0])
+                    note = sentences(text, 220) if NOTE_SENTENCE.search(text) else ""
                     width = 0
                     continue
                 if not width:

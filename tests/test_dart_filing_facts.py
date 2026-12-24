@@ -222,6 +222,13 @@ class Facts(unittest.TestCase):
         self.assertNotIn("note", f.facts("[기재정정]단일판매ㆍ공급계약체결", [HYO_FIX + HYO_BODY])["correction"])
         self.assertNotIn("note", f.correction([say + lse]))
         self.assertEqual(f.sentences("가" * 300, 50), "가" * 49 + "…")
+        # 12-24 운영: LS 20261221800127 — 정정 표 아래 첫 한 칸이 '-'(설명 없음)이면 더 아래 본문의 '기타 투자판단' 글은 설명이 아니다
+        end = table([["3. 정정사유", "계약기간 종료일 변경"], ["정정항목", "정정전", "정정후"], ["5. 계약기간 종료일", "2027-02-28", "2027-09-30"]])
+        dash = table([["-"]])
+        other = table([["1. 판매ㆍ공급계약 구분", "공사수주"], ["9. 기타 투자판단과 관련한 중요사항"],
+                       ["- 최근 매출액은 2022년 말 연결재무제표 기준임. - 상기 2항의 계약금액(원)은 GBP 74,232,000(VAT 20% 포함)을 환산한 금액임."]])
+        self.assertNotIn("note", f.correction([end + dash + other]))
+        self.assertNotIn("note", f.correction([end + other]))
 
     def test_material_corrections(self):
         self.assertNotIn("material", f.facts("[기재정정]단일판매ㆍ공급계약체결", [HYO_FIX + HYO_BODY])["correction"])  # -0.5%
