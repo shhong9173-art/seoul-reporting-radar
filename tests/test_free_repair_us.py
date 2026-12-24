@@ -201,12 +201,18 @@ class Link(unittest.TestCase):
         k5 = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
                   "퍼지라인 체크밸브 내부 손상으로 인한 작동불량으로 연료탱크로의 터보 압력 역류가 발생할 수 있으며 이런 경우 간헐적으로 연료탱크 미세변형이 발생할 가능성",
                   date="2026-12-15", company="기아")
-        self.assertEqual([p for p, _, _ in u.domestic_parts(k5)], ["ECU", "퍼지 밸브"])   # 원인 대목 뒤의 터보·연료탱크(증상)는 안 씀
+        self.assertEqual([p for p, _, _ in u.domestic_parts(k5)], ["ECU", "퍼지 밸브", "체크 밸브"])   # 원인 대목 뒤의 터보·연료탱크(증상)는 안 씀
         purge = {"NHTSACampaignNumber": "25V794000", "Component": "FUEL SYSTEM, GASOLINE", "ReportReceivedDate": "20/11/2025",
                  "Summary": "The check valve for the purge control system may wear, causing the fuel tank to expand.", "Model": "K5", "ModelYear": "2021"}
         turbo = {"NHTSACampaignNumber": "25V100000", "Component": "ENGINE", "ReportReceivedDate": "01/02/2025",
                  "Summary": "Vehicles with a turbocharged engine may have a cracked oil line.", "Model": "K5", "ModelYear": "2021"}
         self.assertEqual([m["campaign"] for m in u.match_rows([purge, turbo], u.domestic_parts(k5))], ["25V794000"])
+        # 12-24 운영(#2550 조회 번호): 실제 NHTSA 요약은 purge 없이 check valve·fuel tank로 적어 7건 안의 25V794000이 안 맞았다
+        real = {**purge, "Summary": "Kia America, Inc. (Kia) is recalling certain 2021-2024 K5 vehicles. A damaged check valve can allow air to enter the fuel tank, "
+                                    "causing it to expand and contact hot exhaust components, melting the tank."}
+        got = u.match_rows([real, turbo], u.domestic_parts(k5))
+        self.assertEqual([(m["campaign"], m["parts"]) for m in got], [("25V794000", ["체크 밸브"])])
+        self.assertGreaterEqual(u.PARTS_VERSION, 7)   # 낱말이 바뀐 4916은 한 번 다시 본다
         # 제목이 제어기가 아니면 그대로 제목 부품만(12-01 무선충전·12-19 전원 분배 규칙)
         wpc = item("5003", "[현대] 싼타페 - 무선충전 유닛(WPC) 관련 무상수리", "싼타페", "2026-01-01 ~ 2026-06-01", "퍼지 밸브 문제로 인해 12V 배터리 방전")
         self.assertEqual([p for p, _, _ in u.domestic_parts(wpc)], ["무선충전"])
