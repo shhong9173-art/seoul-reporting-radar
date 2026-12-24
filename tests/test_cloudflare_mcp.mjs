@@ -324,6 +324,15 @@ test('governance_changes shows stake moves, hides routine reports and keeps fail
   assert.match(r.text, /LS \| 대량보유\(5%\) \| 구자열 비율 그대로\(증감 0%p — 보고 사유 확인\) · 보고서 기재 보유비율 33\.11%/);
   assert.doesNotMatch(r.text, /구자열 0%p/);
   assert.match((await call('governance_changes', { include_routine: true })).text, /국민연금공단/);
+  // 12-24: 숨긴 일상 보고 중 자사주 처분 결정(보유분 절반 미만 임직원 보상)은 갈래를 따로 적는다 — 머리가 '기관 단순·약식, 소액 임원 보고'만 적었다
+  assert.match(r.text, /단순 보고 1건 숨김 — 기관 단순·약식·소액 임원 보고 1건: include_routine=true\)/);
+  const saved = VIEWS['digests/governance_latest.json'];
+  try {
+    VIEWS['digests/governance_latest.json'] = { ...saved, items: [...saved.items, { company: '한화솔루션', team: '에너지·화학', kind: '자사주 처분 결정', date: saved.items[0].date,
+      reporter: '한화솔루션', reason: '처분목적 "주식기준보상(RSU제도)에 따른 주식의 지급"', tags: ['[처분목적: 임직원 보상]'], routine: true }] };
+    const g = (await call('governance_changes', { days: 14 })).text;
+    assert.match(g, /단순 보고 2건 숨김 — 기관 단순·약식·소액 임원 보고 1건 · 보유 자사주 절반 미만 임직원 보상 자사주 처분 결정 1건: include_routine=true\)/);
+  } finally { VIEWS['digests/governance_latest.json'] = saved; }
 });
 
 test('earnings_compare shows same-period deltas and keeps not-filed and failed apart', async () => {

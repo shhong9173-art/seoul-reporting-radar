@@ -277,14 +277,17 @@ export async function governance(ctx, args) {
   const teams = teamsFromParam(args.team);
   const includeRoutine = args.include_routine === true || args.include_routine === 'true';
   let hidden = 0;
+  // 12-24 운영: 숨긴 5건 중 2건이 자사주 처분 결정(한화솔루션 RSU 115.6억·현대모비스 임단협 124.5억 — 보유분 절반 미만이라 일상)인데
+  // 머리가 '기관 단순·약식, 소액 임원 보고'만 적어 회사 자사주 처분이 숨은 줄 몰랐다 — 갈래를 나눠 적는다
+  let hiddenBuyback = 0;
   const rows = (v.items ?? []).filter((x) => {
     if (x.date < from || (teams.size && !teams.has(x.team))) return false;
     if (!matchesQuery(args.company ?? args.q, x.company, x.reporter, x.role, x.reason)) return false;
-    if (x.routine && !includeRoutine) { hidden++; return false; }
+    if (x.routine && !includeRoutine) { hidden++; if (x.kind === '자사주 처분 결정') hiddenBuyback++; return false; }
     return true;
   });
   const failed = (v.checks ?? []).filter((c) => c.status === 'failed');
-  const out = [`지분·지배구조 공시 · 최근 ${days}일 · ${rows.length}건${hidden ? ` (단순 보고 ${hidden}건 숨김 — 기관 단순·약식, 소액 임원 보고: include_routine=true)` : ''}`,
+  const out = [`지분·지배구조 공시 · 최근 ${days}일 · ${rows.length}건${hidden ? ` (단순 보고 ${hidden}건 숨김 — ${[hidden - hiddenBuyback ? `기관 단순·약식·소액 임원 보고 ${hidden - hiddenBuyback}건` : '', hiddenBuyback ? `보유 자사주 절반 미만 임직원 보상 자사주 처분 결정 ${hiddenBuyback}건` : ''].filter(Boolean).join(' · ')}: include_routine=true)` : ''}`,
     collectedLine(v, ctx.now) +
       (failed.length ? ` · 조회 실패 ${[...new Set(failed.map((c) => c.company))].join('·')}(0건 아님)` : '') +
       ((v.unresolvedCompanies ?? []).length ? ` · 고유번호 미해결 ${v.unresolvedCompanies.join('·')}` : '') +
