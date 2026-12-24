@@ -510,6 +510,15 @@ def run(cfg, *, now, previous=None, api, clock=time.monotonic, budget=BUDGET_S):
             if ev:
                 tier, kind, text = ev
                 emit(f"wf:delta:{s['id']}:{month}", kind, tier, s["company"], month, text, siteId=s["id"])
+    # 12-24 운영: LS전선 안양 698→676명(-22명) · 취득 2·상실 5 줄은 12-23 15:50에 만들어져, 그 뒤(#2465) 붙게 된 '취득−상실과 어긋남'
+    # 메모가 없다 — 그달은 다시 평가하지 않아(evaluated) 옛 문구가 120일 남고, 오늘의 레이더는 이를 '감원' 미보도 후보로 대조했다.
+    # 이미 낸 변화 줄은 같은 사업장·같은 달 수치로 문구만 다시 쓴다(등급·종류가 그대로일 때만 — 다시 알리지 않는다)
+    for e in events:
+        if not str(e.get("id") or "").startswith("wf:delta:") or e.get("siteId") not in sites or not e.get("month"):
+            continue
+        ev = delta_event(sites[e["siteId"]], e["month"])
+        if ev and ev[0] == e.get("tier") and ev[1] == e.get("kind") and ev[2][:700] != e.get("text"):
+            e["text"] = ev[2][:700]
     # 12-23: 채우기 오류도 출입처 검색 칸이 아니라 채우기 칸에 적는다(검색은 다 읽었는데 검색 실패로 세지 않게)
     if bf_fail:
         errors.append(f"지난 달 채우기 {len(bf_fail)}곳 이름 검색 실패({' · '.join(bf_fail[:3])})" + (" — 연달아 3곳 실패로 멈춤" if bf_run >= 3 else ""))

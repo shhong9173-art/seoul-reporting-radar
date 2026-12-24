@@ -183,6 +183,22 @@ class WorkforceTest(unittest.TestCase):
         third = w.run(CFG, now=NOW + dt.timedelta(days=1), previous=second, api=FakeApi(r, d, p), clock=Clock())
         self.assertEqual(len(third["events"]), 1)  # 같은 변화는 한 번만
 
+    def test_old_delta_text_is_rewritten_with_current_rules_12_24(self):
+        # 12-24 운영: LS전선 안양 -22명 줄은 #2465(취득−상실 어긋남 메모) 전에 만들어져 옛 문구가 남았다 — 같은 달 줄은 문구만 다시 쓴다
+        r, d, p = world()
+        first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
+        second = w.run(CFG, now=NOW + dt.timedelta(hours=7), previous=first, api=FakeApi(r, d, p), clock=Clock())
+        ev = second["events"][0]
+        want, stamp = ev["text"], ev["detectedAt"]
+        ev["text"] = "현대제철(주)포항1공장 옛 문구"
+        third = w.run(CFG, now=NOW + dt.timedelta(days=1), previous=second, api=FakeApi(r, d, p), clock=Clock())
+        self.assertEqual([(e["text"], e["detectedAt"], e["tier"]) for e in third["events"]], [(want, stamp, "A")])
+        # 등급이 달라질 수치면(다시 알릴 일이라) 건드리지 않는다
+        ev = third["events"][0]
+        ev["text"], ev["tier"] = "옛 문구", "B"
+        fourth = w.run(CFG, now=NOW + dt.timedelta(days=2), previous=third, api=FakeApi(r, d, p), clock=Clock())
+        self.assertEqual(fourth["events"][0]["text"], "옛 문구")
+
     def test_new_month_events(self):
         r, d, p = world()
         first = w.run(CFG, now=NOW, api=FakeApi(r, d, p), clock=Clock())
