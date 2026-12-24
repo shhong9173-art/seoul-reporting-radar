@@ -13798,6 +13798,16 @@ test('local_notice_submit: the reporter computer posts browser-read 새올 rows 
   assert.match(local2, /첨부 원문에서 뽑은 사업 개요\(자동·기자 컴퓨터에서 읽음 — 첨부 원문 확인\): 공사기간 2026\. 11\. ~ 2027\. 6\./);
   assert.doesNotMatch(local2, /첨부는 기자가 직접/);
   assert.match(local, /등급: 목록 제목으로 B → 전체 제목으로 A/);
+  // 12-24: 주유소 공사라 내린 B는 그 까닭을 적는다(전엔 '전체 제목으로 B' — 울주 GS칼텍스 구영주유소 해체)
+  doc.items.push({ id: 'local:울주군:69125', city: '울주군', no: '울산광역시 울주군 공고 제2026-3415호', title: '건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]',
+    dept: '주택과', date: '2026-11-06', company: 'GS칼텍스', companies: ['GS칼텍스'], tier: 'B', listTier: 'A', retail: true, firstSeen: '2026-11-06T09:50:00+09:00', isNew: true,
+    detail: { title: '건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]', body: 'GS칼텍스주식회사 구영주유소 해체공사' },
+    url: 'https://eminwon.ulju.ulsan.kr/x', listUrl: 'https://eminwon.ulju.ulsan.kr/y' });
+  doc.generatedAt = '2026-11-06T10:50:00+09:00';
+  await worker.fetch(new Request(ORIGIN + '/ingest/kr-local', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {});
+  const local3 = (await call('kr_official', { section: 'local', company: 'GS칼텍스' }, opts)).text;
+  assert.match(local3, /등급: 출입처 이름 \+ 사업 낱말로 A → 주유소 공사라 B\(공장·설비 변화 아님\)/);
+  assert.doesNotMatch(local3, /전체 제목으로 B/);
 });
 
 test('주간 판정(11-21): 목록에서 빠진 항목도 id 앞말로 감시를 짐작한다', () => {

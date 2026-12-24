@@ -3205,7 +3205,9 @@ async function localSection(ctx, q, days, limit) {
     const opened = new Set((x.attachments ?? []).map((a) => a.name));
     const rest = (x.detail?.files ?? []).filter((f) => !opened.has(f));
     if (rest.length) out.push(`   첨부 파일(열지 않음${x.detailVia === 'browser' && !(x.attachments ?? []).length ? ' — 해외 IP 차단 시·군이라 첨부는 기자가 직접' : ''}): ${rest.join(' · ')}`);
-    if (x.listTier) out.push(`   등급: 목록 제목으로 ${x.listTier} → 전체 제목으로 ${x.tier}`);
+    // 12-24: 주유소 공사라 내린 B(울주 GS칼텍스 구영주유소 해체)를 '전체 제목으로 B'로 적었다 — 내린 까닭을 그대로 적는다
+    if (x.retail) out.push(`   등급: 출입처 이름 + 사업 낱말로 A → 주유소 공사라 ${x.tier}(공장·설비 변화 아님)`);
+    else if (x.listTier) out.push(`   등급: 목록 제목으로 ${x.listTier} → 전체 제목으로 ${x.tier}`);
     if (x.detailError) out.push(`   상세 페이지: 못 읽음(${x.detailError}) — 제목만 확인`);
     out.push(`   원문: ${x.url}`);
   }
