@@ -26,7 +26,7 @@ GAP = 1.0            # 조회 사이 간격(초)
 TRIES = 3            # 실패한 공지는 이 횟수까지 다음 실행이 다시
 MAX_MODELS, MAX_YEARS, MAX_MATCHES = 2, 3, 3
 LEAD_DAYS = 60       # 미국 리콜이 국내 공지보다 이만큼 앞서면 A(kr_free_repair.classify)
-PARTS_VERSION = 5     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌, 4: 12-12 흡기·진공 펌프·공조, 5: 12-19 전원 분배·핸들 열선, 열선은 조향 아님)
+PARTS_VERSION = 6     # 부품 낱말 판: 바뀌면 지금 낱말이 저장된 낱말과 다른 공지만 다시 본다(2: 11-27 주행·주차 보조·스프링, 3: 12-01 무선충전·스타터, 제목 부품 우선, '브레이크 페달을 떼어도' 뺌, 4: 12-12 흡기·진공 펌프·공조, 5: 12-19 전원 분배·핸들 열선, 열선은 조향 아님, 6: 12-24 퍼지 밸브·연료탱크, 제목이 제어기뿐이면 원인 대목 부품도)
 MODEL_VERSION = 2    # 차종 목록 판: 바뀌면 '조회 안 함'(no-model)으로 적은 공지를 다시 본다(2: 11-22 혼다·한국GM·폭스바겐·아우디)
 
 # (국내 차명 규칙, 미국 제조사, 미국 차명, 하이브리드 차명, 전기차 차명). 국내 전용 차종(그랜저·캐스퍼·스타리아·레이·모닝·K8·K9·타스만 등)은 없다.
@@ -156,6 +156,9 @@ PARTS = [
     ("엔진오일", r"엔진\s*오일", r"OIL CONSUMPTION|ENGINE OIL", True),
     ("브레이크", r"브레이크|제동", r"BRAKE", True),
     ("연료펌프", r"연료\s*펌프", r"FUEL PUMP", True),
+    # 12-24: 4916 K5 1.6T '엔진 제어장치(ECU)' 공지의 원인은 '퍼지라인 체크밸브'(연료탱크 미세변형) — 미국 리콜 요약은 purge·fuel tank로 적는다
+    ("퍼지 밸브", r"퍼지|캐니스터|(?<![A-Z])PCSV(?![A-Z])", r"PURGE|CANISTER|(?<![A-Z])PCSV(?![A-Z])", True),
+    ("연료탱크", r"연료\s*탱크", r"FUEL TANK", True),
     # 12-19: 4915 카니발 '전원 분배 제어장치(PDC)' — 제목 부품이 표에 없어 원인 문장의 '스티어링 휠 열선'이 '조향'으로 잡혔다(열선은 조향 장치가 아니다)
     ("전원 분배", r"전원\s*분배|(?<![A-Z])PDC(?![A-Z])", r"POWER DISTRIBUTION|(?<![A-Z])PDC(?![A-Z])", True),
     ("핸들 열선", r"(?:스티어링\s*휠|핸들)\s*열선|열선\s*(?:스티어링|핸들)", r"HEATED STEERING", True),
@@ -192,6 +195,9 @@ _PARTS = [(label, re.compile(ko, re.I), re.compile(en, re.I), strong) for label,
 PEDAL_ACTION = re.compile(r"브레이크\s*페달\s*(?:을|를)?\s*(?:떼|밟|놓)\w*")
 _MODELS = [(re.compile(p, re.I), make, base, hyb, ev) for p, make, base, hyb, ev in US_MODELS]
 SEGMENT = re.compile(r"\s-\s(.+?)(?:\s관련)?\s*무상(?:수리|점검)")
+# 제목 부품이 소프트웨어를 고치는 제어기뿐이면 고장 난 부품은 원인 대목('…(으)로 인해/인한' 앞)에 있다(12-24 4916 K5 ECU ← 퍼지라인 체크밸브)
+CONTROLLERS = {"ECU", "VCU", "BDC", "HPCU", "ICCU"}
+CAUSE = re.compile(r"^(.{2,80}?)\s*(?:으로|로)\s*인(?:해|한|하여)")
 
 
 # 미국 제조사 → 공지의 출입처(kr_free_repair.BRANDS 이름). 다른 브랜드 공지에 든 낱말('아틀라스' 배터리 등)로 엉뚱한 차종을 조회하지 않게.
@@ -267,6 +273,11 @@ def domestic_parts(item):
     if seg:
         head = [(label, en, strong) for label, ko, en, strong in _PARTS if ko.search(seg.group(1))]
         if any(strong for _, _, strong in head):
+            cause = CAUSE.search(str(item.get("reason") or "").strip())
+            if cause and all(label in CONTROLLERS for label, _, _ in head):
+                labels = {label for label, _, _ in head}
+                head += [(label, en, strong) for label, ko, en, strong in _PARTS
+                         if strong and label not in labels and label not in CONTROLLERS and ko.search(cause.group(1))]
             return head
     text = f"{seg.group(1) if seg else ''} {item.get('reason') or ''}"
     text = PEDAL_ACTION.sub(" ", text)    # '브레이크 페달을 떼어도 재시동이 안 됨'은 운전 동작이지 제동 부품이 아니다(12-01 4902)
