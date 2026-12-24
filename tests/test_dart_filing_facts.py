@@ -255,6 +255,22 @@ class Facts(unittest.TestCase):
         self.assertEqual(f.correction_short({"reason": "x", "changes": [["계약기간 시작일", "2026-12-23", "-"]]}),
                          "정정: 계약기간 시작일 2026-12-23→-")
 
+    def test_same_date_change_in_two_cells_shown_once_12_24(self):
+        # 금호타이어 20261222800794: 두 칸이 같은 기간 변경(2026-08-13~2036-08-13 → 2026-12-22~2036-12-22)을 되풀이했다
+        kumho = {"reason": "채무보증기간 확정에 따른 정정", "changes": [
+            ["채무보증내역 - 채무보증기간", "시작일 : 2026-08-13 종료일 : 2036-08-13", "시작일 : 2026-12-22 종료일 : 2036-12-22"],
+            ["[채무자별 채무보증 잔액] - 채무보증기간", "2026-08-13~2036-08-13", "2026-12-22~2036-12-22"]]}
+        line = f.correction_line(kumho, "채무보증")
+        self.assertEqual(line.count("2036-12-22"), 1, line)
+        self.assertTrue(line.startswith("정정(채무보증기간 확정에 따른 정정): 채무보증내역 - 채무보증기간"), line)
+        self.assertEqual(f.correction_short(kumho).count("2036-12-22"), 1)
+        # 날짜가 다르거나 날짜 말고 숫자가 섞인 칸은 그대로 둘 다 적는다
+        two = {"reason": "x", "changes": [["계약기간", "2026-01-01~2027-01-01", "2026-07-01~2027-07-01"],
+                                          ["납기", "2026-01-01~2027-01-01", "2026-08-01~2027-08-01"]]}
+        self.assertIn("2026-08-01", f.correction_line(two))
+        self.assertIsNone(f.dates_only("1차 2026-01-01~2026-03-01", "1차 2026-02-01~2026-04-01"))
+        self.assertIsNone(f.dates_only("2026-01-29", "2026-10-29"))   # 날짜 하나짜리 칸은 합치지 않는다
+
     def test_whole_period_shift_is_not_extension_12_23(self):
         # 금호타이어 20261222800794 [기재정정]타인에대한채무보증결정: 사유 '채무보증기간 확정에 따른 정정', 시작·끝이 함께 +131일
         # — 기간 길이는 10년 그대로인데 '채무보증기간 끝 +4개월' 큰 변경으로 읽혔다

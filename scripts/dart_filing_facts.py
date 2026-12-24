@@ -510,6 +510,23 @@ def numbers_of(fix, i, before, after):
 OPEN_DATE = re.compile(r"종료일|완료일|만기일|예정일")
 
 
+ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def dates_only(before, after):
+    """전·후 칸이 날짜(YYYY-MM-DD) 둘 이상과 낱말·기호뿐이면 (전 날짜들, 후 날짜들), 다른 숫자가 섞이면 None.
+    12-24 단독 화면: 금호타이어 20261222800794 채무보증 정정이 '채무보증내역 - 채무보증기간'(시작일 : … 종료일 : …)과
+    '[채무자별 채무보증 잔액] - 채무보증기간'(…~…) 두 칸의 같은 날짜 변경을 한 줄에 두 번 적었다 — 같은 날짜 쌍은 한 번만 적는다."""
+    got = []
+    for v in (before, after):
+        days = tuple(ISO_DAY.findall(str(v or "")))
+        # 날짜 하나만 같은 건 다른 칸의 우연일 수 있다(정보제공일시·결의일이 같은 날로 함께 바뀜) — 시작·끝 두 날짜가 다 같을 때만 같은 변경
+        if len(days) < 2 or re.search(r"\d", ISO_DAY.sub("", str(v or ""))):
+            return None
+        got.append(days)
+    return tuple(got)
+
+
 def shown_after(name, before, after):
     """정정 후 칸 글자. 날짜였던 끝·완료·만기 날짜 칸이 '-'·빈칸이 되면 '미정('-')'으로 적는다.
     12-24 운영: 두산에너빌리티 20261223800550 카자흐스탄 Shymkent 정정이 오늘의 레이더 A 줄에 '계약기간 종료일 2026-12-23→-'로
@@ -526,11 +543,16 @@ def correction_line(fix, kind=None):
         return None
     # 값이 바뀐 칸을 먼저(금액·날짜·짧은 값), 문구·표만 바뀐 칸은 끝에 이름만 모은다(10-31 LS전선 교환사채 정정: 각주 칸이
     # 앞에 끼어 납입일·공정위 신고대상 변경이 4칸 제한에 잘렸다)
-    parts, texts = [], []
+    parts, texts, day_pairs = [], [], set()
     for i, (item, before, after) in enumerate(fix.get("changes") or []):
         # 예전에 저장한 묶음 이름 줄('계약내역 | - | -')은 뺀다 — 120자에서 자른 긴 칸은 끝이 달라도 같아 보이니 그대로 둔다
         if unchanged(before, after) and not str(before).endswith("…"):
             continue
+        dd = dates_only(before, after)
+        if dd and dd in day_pairs:
+            continue
+        if dd:
+            day_pairs.add(dd)
         b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
         k1, k2 = korean_amount(before), korean_amount(after)
         d1, d2 = as_date(before), as_date(after)
@@ -565,10 +587,21 @@ def correction_short(fix):
     digits = lambda v: re.sub(r"[^\d]", "", str(v))  # noqa: E731
     won_pairs = {(digits(b), digits(a)) for item, b, a in fix.get("changes") or []
                  if item.split(" - ")[-1].endswith("(원)") and re.fullmatch(r"[\d,\s]+", b) and re.fullmatch(r"[\d,\s]+", a)}
+    # 같은 시작·끝 날짜 변경을 두 칸이 되풀이하면(dates_only) 한 칸만 — 한 줄 글은 숫자 하나만 보이니 '시작~끝' 기간 칸을 남긴다
+    changes = fix.get("changes") or []
+    is_range = lambda ch: bool(range_change(ch[0].split(" - ")[-1], ch[1], ch[2]))  # noqa: E731
+    keep_day = {}
+    for i, (item, before, after) in enumerate(changes):
+        dd = dates_only(before, after)
+        if dd and (dd not in keep_day or (is_range(changes[i]) and not is_range(changes[keep_day[dd]]))):
+            keep_day[dd] = i
     for i, (item, before, after) in enumerate(fix.get("changes") or []):
         name = item.split(" - ")[-1]
         # 예전에 저장한 묶음 이름 줄('계약내역 | - | -')은 뺀다 — 120자에서 자른 긴 칸은 끝이 달라도 같아 보이니 그대로 둔다
         if unchanged(before, after) and not str(before).endswith("…"):
+            continue
+        dd = dates_only(before, after)
+        if dd and keep_day.get(dd) != i:
             continue
         b, a = re.sub(r"[,\s]", "", before), re.sub(r"[,\s]", "", after)
         k1, k2 = korean_amount(before), korean_amount(after)
