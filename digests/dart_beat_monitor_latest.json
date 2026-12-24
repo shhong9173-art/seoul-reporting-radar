@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T12:53:44+09:00",
+  "generatedAt": "2026-12-24T17:44:36+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261125",
   "windowEnd": "20261224",
@@ -8,9 +8,9 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 49,
+  "relevantFilings": 50,
   "detailBound": 12,
-  "detailsAttempted": 11,
+  "detailsAttempted": 1,
   "valueupOfficialDocumentAttempts": 0,
   "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
@@ -22,7 +22,7 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 0,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 11,
+  "detailBacklogQueued": 1,
   "detailNotAttemptedThisRun": 0,
   "unsupportedOriginalDetailTypes": 25,
   "uninspectedListedDetails": 25,
@@ -33,7 +33,7 @@
       "company": "현대자동차",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 10,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -334,8 +334,8 @@
       "company": "LS",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 11,
-      "relevantRows": 5,
+      "officialRows": 12,
+      "relevantRows": 6,
       "pagesRead": 1
     },
     {
@@ -358,7 +358,7 @@
       "company": "OCI",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 12,
+      "officialRows": 13,
       "relevantRows": 2,
       "pagesRead": 1
     },
@@ -468,6 +468,71 @@
     }
   ],
   "records": [
+    {
+      "company": "LS",
+      "beat": "전력기기·전선",
+      "corpCode": "00105952",
+      "receiptNo": "20261224800608",
+      "published": "20261224",
+      "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261224800608",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_material_changes_for_review",
+        "changes": [
+          {
+            "fieldLabel": "5. 계약기간 - 종료일",
+            "before": "2026-12-31",
+            "after": "2027-02-28",
+            "category": "contract_period",
+            "basis": "issuer_reported_amendment_table_only",
+            "amendedSourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261224800608",
+            "originalReceiptIndependentlyVerified": false,
+            "commercialEffectVerified": false,
+            "sameEventPriorCoverageVerified": false,
+            "oneSideUnspecified": false
+          }
+        ],
+        "totalMaterialRows": 1,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261224800608",
+        "noteRead": true
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260904800540",
+          "report": "[기재정정]단일판매ㆍ공급계약체결              ",
+          "date": "20260904",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260904800540",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-24T17:44:36+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "두산에너빌리티",
       "beat": "에너지·화학",
@@ -2991,7 +3056,8 @@
     "20261223800475": "2026-12-23T17:43:33+09:00",
     "20261223800193": "2026-12-23T17:43:33+09:00",
     "20261223800179": "2026-12-23T17:43:33+09:00",
-    "20261223000695": "2026-12-23T17:43:33+09:00"
+    "20261223000695": "2026-12-23T17:43:33+09:00",
+    "20261224800608": "2026-12-24T17:44:36+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
