@@ -4654,7 +4654,11 @@ async function krSignalsBody(ctx, args, squeezed = 0, raw = false) {
     else {
       const cdays = Math.min(days, 90);
       const from = new Date(ctx.now.getTime() + 9 * 3600000 - cdays * 86400000).toISOString().slice(0, 10);
-      const rows = doc.g2bContracts.filter((x) => (String(x.date ?? '') >= from || String(x.firstSeen ?? '').slice(0, 10) >= from)
+      // 12-24 운영: 계약일 칸이 앞날인 줄(두산에너빌리티 「동계 신촌지구 마을하수도 설치공사(4차)」 2027-12-10, 등록 12-14)이
+      // '최근 2일' 목록 맨 위에 계속 떴다 — 앞날 계약일은 최근 필터를 늘 통과한다. 오늘(또는 수집일) 뒤 계약일은 세지 않고 처음 본 날로 본다
+      const today = new Date(Math.max(ctx.now.getTime(), Date.parse(doc.generatedAt ?? '') || 0) + 9 * 3600000).toISOString().slice(0, 10);
+      const inWindow = (d) => d >= from && d <= today;
+      const rows = doc.g2bContracts.filter((x) => (inWindow(String(x.date ?? '').slice(0, 10)) || inWindow(String(x.firstSeen ?? '').slice(0, 10)))
         && matches(q, x.title, x.corp, x.buyer, x.agency, ...(x.companies ?? []), ...(x.related ?? [])))
         .sort((a, b) => otherLast(a) - otherLast(b) || Math.max(b.amount ?? 0, b.total ?? 0) - Math.max(a.amount ?? 0, a.total ?? 0));
       // 12-01: 같은 업체·계약명·금액·계약일인데 계약번호만 다른 줄(효성중공업 광주환경공단 DCS 공사 R26TE20390721·R26TE20431170)은 한 줄로 —

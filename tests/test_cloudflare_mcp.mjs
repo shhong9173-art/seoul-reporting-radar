@@ -9441,6 +9441,23 @@ test('나라장터 계약 12-24: 계약일 칸이 등록일보다 뒤인 줄(202
   assert.match(r, /계약번호 R26TE20878962[^\n]*보다 뒤 — 차수·임차 시작일을 적었거나 입력 오류일 수 있음/);
 });
 
+test('나라장터 계약 12-24 운영: 앞날 계약일 줄은 처음 본 지 오래되면 최근 목록에서 빠진다', async () => {
+  // 두산에너빌리티 「동계 신촌지구 마을하수도 설치공사(4차)」 계약일 2027-12-10·등록 12-14가 '최근 2일' 목록 맨 위에 계속 떴다
+  const opts = PRIVATE();
+  const kst = (d) => new Date(NOW.getTime() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const row = (no, date, seen) => ({ id: `g2bcntrct:${no}`, kind: '공사', contractNo: no, title: `계약 ${no}`, corp: '두산에너빌리티 주식회사', bizno: '6098104684', partners: 1,
+    companies: ['두산에너빌리티'], related: [], amount: 4945539000, method: '일반경쟁', buyer: '전북특별자치도 순창군', agency: '조달청', date, registered: `${kst(seen)} 09:00:00`,
+    big: true, firstSeen: `${kst(seen)}T08:50:00+09:00`, isNew: seen === 0 });
+  const ks = { schema: 'kr_signals/v1', generatedAt: NOW.toISOString(), status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }],
+    g2bContracts: [row('R26TE20878962', kst(351), -10), row('R26TE21300001', kst(351), 0), row('R26TE21300002', kst(-1), -1)], npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), opts.env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b', days: 2 }, opts)).text;
+  assert.doesNotMatch(k, /R26TE20878962/);                                     // 앞날 계약일 · 처음 본 날 열흘 전
+  assert.match(k, /R26TE21300001/);                                            // 앞날 계약일이라도 오늘 처음 봄
+  assert.match(k, /R26TE21300002/);                                            // 어제 계약
+  assert.match((await call('kr_signals', { section: 'g2b', days: 14 }, opts)).text, /R26TE20878962/);
+});
+
 test('나라장터 계약 표시(12-12 운영): 금액 변경 줄이 앞 계약으로 가리킨 줄은 따로 안 보인다', async () => {
   const opts = PRIVATE();
   const env = opts.env;
