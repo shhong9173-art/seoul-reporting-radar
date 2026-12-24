@@ -2742,6 +2742,28 @@ test('radar_today A 머리 보도 대조 수(12-13): 단독 후보 심사 줄의
   assert.match(a, /\(보도 대조 자동 [^)]*?: 미보도 후보 2 · 관련 보도 있음 0 · 미확인 0 · 대조 안 함 0/);
 });
 
+test('radar_today 12-24: 같은 미국 관보 문서의 심사 단서 줄은 무역구제 줄 하나로 접는다(등급은 높은 쪽)', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const day = iso(3).slice(0, 10);
+  const post = (feed, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${feed}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const pipe = 'Circular Welded Non-Alloy Steel Pipe From the Republic of Korea: Preliminary Results of Antidumping Duty Administrative Review';
+  const url = `https://www.federalregister.gov/documents/${day.replace(/-/g, '/')}/2026-26207/circular-welded-non-alloy-steel-pipe`;
+  assert.equal((await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], events: [],
+    federalRegister: [{ id: 'fr:2026-26207', date: day, stage: '예비 판정', title: pipe, url, named: [{ company: '현대제철', mentions: 2, lines: ['Hyundai Steel'] }], firstSeen: iso(2) }] })).status, 200);
+  assert.equal((await post('scoop-screen', { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:fr1', kind: '단서', company: '현대제철', title: `${pipe} — 공식 문서 명시적 법인명 언급`, verdict: '미보도 후보', published: day, firstSeen: iso(2), url },
+    { id: 'clue:other', kind: '단서', company: '기아', title: '기아 · 신규시설투자등', verdict: '미보도 후보', published: day, firstSeen: iso(2) }] })).status, 200);
+  const r = (await call('radar_today', { include_minor: true }, { path: `/mcp/${TOKEN}`, env })).text;
+  const body = r.split('[A · ')[1];
+  assert.equal((body.match(/2026-26207\/circular/g) ?? []).length, 1);   // 원문 주소가 한 번만
+  assert.doesNotMatch(body, /id clue:fr1\b/);
+  assert.match(body, /같은 관보 문서가 단독 후보 심사 단서로도 잡힘\(심사 보도 대조 '미보도 후보' · 한 줄로 묶음, 단서는 scoop_screen clue:fr1\)/);
+  const a = body.split('[B · ')[0];
+  assert.match(a, /id fr:2026-26207/);   // 심사 단서가 A였으면 묶은 줄도 A
+  assert.match(a, /기아 · 신규시설투자등/);   // 관보가 아닌 단서는 그대로
+});
+
 test('radar_today: scoop candidates count as new only when first screened inside the window', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
