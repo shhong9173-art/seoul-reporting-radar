@@ -7464,6 +7464,24 @@ test('scoop_desk 12-24: 미국 결함 조사(odi:)의 날짜 전 기사는 옛 �
   assert.doesNotMatch(fresh, /임원 명단·정기보고서류/);
 });
 
+test('scoop_desk 12-24: 인도 거래소 공시(nse:)의 날짜 전 기사는 옛 사건 경고 대신 다른 인사·후속 공시 문구', async () => {
+  const env = PRIVATE().env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const id = 'nse:HMILNSE_23122026162846_OutcomeHMIL.pdf';
+  const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 1 }], filings: [], rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'],
+    events: [{ id, tier: 'B', kind: '인도 법인 공시', company: '현대차(인도 법인)', detectedAt: now, url: 'https://nsearchives.nseindia.in/corporate/HMILNSE_23122026162846_OutcomeHMIL.pdf',
+      subject: 'Change in Management', text: 'Hyundai Motor India Limited NSE 공시 · Change in Management · 첨부 첫머리 「Noting of Resignation of Mr. Wangdo Hur as CFO」' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'radar_check/v1', generatedAt: now, items: [{ id, verdict: '미보도 후보', checkedAt: now, queries: ['현대차 인도 인사'], channels: { naver: { status: 'ok' } },
+      evidence: [{ before: true, date: '2026-12-18', channel: 'naver', title: "현대차, 포르쉐 출신 '잉고 알버스' 유럽 R&D 수장 영입", url: 'https://www.theguru.co.kr/news/article.html?no=111242' }] }] }) }), env, {})).status, 200);
+  const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(fresh, /Change in Management/);
+  assert.match(fresh, /⚠ 항목 날짜 전 기사가 있다\(2026-12-18 「현대차, 포르쉐 출신 '잉고 알버스' 유럽 R&D 수장 영입」\) — 같은 회사의 다른 인사·안건 기사이거나, 앞서 알린 일의 후속 공시일 수 있음/);
+  assert.doesNotMatch(fresh, /임원 명단·정기보고서류/);
+});
+
 test('us_recalls(12-19): 제조사가 둘 이상이면 잡힌 사실에 차종을 제조사별로, 없으면 예전대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
