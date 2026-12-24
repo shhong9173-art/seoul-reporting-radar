@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-24T12:59:32+09:00",
-  "sourceGeneratedAt": "2026-12-24T12:59:21+09:00",
+  "generatedAt": "2026-12-25T08:15:51+09:00",
+  "sourceGeneratedAt": "2026-12-25T08:15:48+09:00",
   "status": "checked",
   "checks": [
     {
@@ -65,15 +65,11 @@
     },
     {
       "sourceId": "2026-24453",
-      "status": "body_checked"
-    },
-    {
-      "sourceId": "2026-24140",
       "status": "body_checked",
       "reused": true
     },
     {
-      "sourceId": "2026-23942",
+      "sourceId": "2026-24140",
       "status": "body_checked",
       "reused": true
     }
@@ -723,7 +719,8 @@
       "companyImpactVerified": false,
       "publicFactQuestion": "이 공식 공보에서 귀사가 명시된 항목과 적용 대상에 관해 이미 공개한 설명·정정 자료가 있습니까?",
       "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증",
-      "rulesFingerprint": "cf28900ced625801"
+      "rulesFingerprint": "cf28900ced625801",
+      "reused": true
     },
     {
       "sourceId": "2026-24140",
@@ -755,35 +752,20 @@
       "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증",
       "rulesFingerprint": "cf28900ced625801",
       "reused": true
-    },
-    {
-      "sourceId": "2026-23942",
-      "published": "2026-11-24",
-      "sourceUrl": "https://www.federalregister.gov/documents/2026/11/24/2026-23942/certain-corrosion-resistant-steel-products-from-the-peoples-republic-of-china-preliminary-negative",
-      "bodyUrl": "https://www.federalregister.gov/documents/full_text/html/2026/11/24/2026-23942.html",
-      "title": "Certain Corrosion-Resistant Steel Products From the People's Republic of China: Preliminary Negative Determination of Circumvention of the Antidumping Duty and Countervailing Duty Orders",
-      "status": "body_checked",
-      "bodySha256": "cc00311325174594884db19b6ece8b33c47b0ca2f1ffd74de783a904e89f0ade",
-      "companiesMentioned": [],
-      "evidence": [],
-      "evidenceBlocksTotal": 0,
-      "bodyCompanyMentionVerified": false,
-      "sameEventPressCoverage": "not_checked",
-      "priorCoverageReview": null,
-      "confirmedScoop": false,
-      "companyImpactVerified": false,
-      "publicFactQuestion": null,
-      "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증",
-      "rulesFingerprint": "cf28900ced625801",
-      "reused": true
     }
   ],
   "sourceSearchIncomplete": false,
-  "heldDocuments": [],
-  "unpublishedDocumentCount": 0,
+  "heldDocuments": [
+    {
+      "sourceId": "2026-26339",
+      "published": "2026-12-28",
+      "reason": "not_yet_published"
+    }
+  ],
+  "unpublishedDocumentCount": 1,
   "failedDocuments": 0,
   "unqueriedDocuments": 0,
-  "verifiedDocumentCount": 15,
+  "verifiedDocumentCount": 14,
   "reusedDocumentCount": 14,
   "companyMentionDocumentCount": 12,
   "confirmedScoops": 0,
