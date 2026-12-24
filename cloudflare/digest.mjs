@@ -1106,6 +1106,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const cmp = (fix ? ` · ${fix}` : '') + (fl && (fl.compare ?? []).length ? ` · ${fl.compare[0]}` : '');
     const kind = scoopKind(c);
     const flag = fl?.routine ? '일상' : '';
+    const lagOf = (r) => { const d = String(r.published ?? r.filedOn ?? ''); return ((r.firstSeen ? Date.parse(r.firstSeen) : now) - Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00+09:00` : d)) / 86400000; };
     // 12-06 기자 결정: 앞선 기사만 겹쳐 '미보도 후보'로 올린 공식 문서는 그렇다고 적는다(같은 사안 지난 기사일 수 있음)
     const lateWeak = c.earlierOnly?.promoted ? laterWeak(c.evidence, c.earlierOnly.anchor) : 0;
     const early = !c.earlierOnly?.promoted ? '' : lateWeak
@@ -1128,6 +1129,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     // (11-02 운영: 11-01 출입처에 더한 금호석유화학의 08-14 반기보고서 '운송/서비스 4426→5577'이 첫 심사에서 A로 떴다)
     else if (c.verdict === '미보도 후보' && c.staleDays) push('C', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
       fact: `${title} (${c.kind ?? ''}) — 보도 대조 '미보도 후보' · 오래된 자료(접수 ${c.staleDays}일 전 — 새 시점 고리 필요)`, url: c.url });
+    // 12-24: 사업보고서 수치 단서(DART_METRIC)도 접수 14일이 지나서야 처음 심사했으면 새 신호가 아니다 — 참고(특허 밀린 공개와 같이).
+    // (12-24 운영: 11-16 접수 고려아연 3분기 보고서 '금 9.29 → 7.34톤'이 38일 뒤 첫 심사돼 오늘의 레이더 24시간 B에 새 항목으로 떴다)
+    else if (c.verdict === '미보도 후보' && c.source === 'DART_METRIC' && lagOf(c) > 14) push('C', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
+      fact: `${title}${c.kind ? ` (${c.kind})` : ''} — 보도 대조 '미보도 후보' · 접수 ${Math.floor(lagOf(c))}일 뒤에 레이더가 처음 심사(밀린 단서 — 새 시점 고리 필요)`, url: c.url });
     // 12-18: 지분공시 단서 중 비율이 그대로인 보고(증감 0 — 계약·담보 변경 등)는 '미보도 후보'여도 B. 보고 사유를 확인하기 전엔 단서다
     // (단독 데스크 '공시(정정 중 큰 변경·소송·계약)' 맨 위에 금호석유화학 임원·주요주주·KG스틸 대량보유 '비율 그대로'가 A로 올랐다)
     else if (c.verdict === '미보도 후보' && c.source === 'DART 지분공시' && /비율\s*그대로/.test(String(c.title ?? ''))) push('B', W['scoop-screen'], { kind, verdict: c.verdict, id: c.id, date: c.published ?? c.filedOn, company: c.company,
