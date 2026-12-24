@@ -371,6 +371,23 @@ class Complaints(unittest.TestCase):
         self.assertEqual((x["complaints"], x["years"]), (8, "2024(3)·2021(2)·2023(1) 외 2건"))
         self.assertEqual(cm.years_text(cm.collections.Counter({"2025": 4}), 4), "2025(4)")
 
+    def test_same_text_filed_twice_counts_once_12_24(self):
+        # 12-24 운영: 카니발 2022년형 신고 11786334·11786335가 같은 날 같은 글 — 8건 문턱을 그 겹친 한 건으로 넘겼다
+        long_text = "I own a 2022 Kia Carnival and am a mother of three children. While pressing the button to open my sliding door I heard a loud pop."
+        lines = ([cmpl(f"CA{i}", "KIA", "CARNIVAL", "2022", "STRUCTURE", day(i), text=f"Sliding door case {i}: the power sliding door cable snapped while opening the door.")
+                  for i in range(1, 8)]
+                 + [cmpl(o, "KIA", "CARNIVAL", "2022", "STRUCTURE", day(8), text=long_text) for o in ("11786335", "11786334")])
+        doc, _ = cm.collect(NOW, None, [], get=cget(cmpl_zip(lines)))
+        x = doc["spikes"][0]
+        self.assertEqual((x["complaints"], x["duplicates"], x["parts"][0]["recent"]), (8, 1, 8))
+        self.assertEqual([s["odino"] for s in x["samples"]].count("11786335"), 0)   # 앞 번호만 남긴다
+        # 겹친 한 건을 빼면 7건 — 문턱(8건) 밑이라 급증이 아니다
+        doc, _ = cm.collect(NOW, None, [], get=cget(cmpl_zip(lines[1:])))
+        self.assertEqual(doc["spikes"], [])
+        # 짧은 글(80자 미만)은 우연히 같을 수 있어 묶지 않는다
+        self.assertEqual(cm.duplicate_map([c.split("\t") for c in (cmpl("A1", "KIA", "K5", "2022", "ENGINE", day(1)),
+                                                                    cmpl("A2", "KIA", "K5", "2022", "ENGINE", day(1)))]), {})
+
     def test_fire_only_cluster_is_B_only_when_large(self):
         lines = [cmpl(f"FV{i}", "KIA", "FORTE", "2023", "ENGINE", day(i), fire="Y") for i in range(1, 7)]
         doc, _ = cm.collect(NOW, None, [], get=cget(cmpl_zip(lines)))

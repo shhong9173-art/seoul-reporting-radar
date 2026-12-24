@@ -1927,7 +1927,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const tierX = complaintTier(x);
     const catchall = complaintCatchallOnly(x) && x.tier !== 'C' ? " · '모름·기타' 칸만 튐(서로 다른 불만이 섞이는 칸 — 참고)" : '';
     push(tierX, W['us-recalls'], { kind: '미국 결함 신고 급증', id: `${x.id}:${String(x.firstSeen).slice(0, 10)}`, date: x.firstSeen, company: x.brand,
-      fact: `미국 소비자 결함 신고 급증 · ${x.brand} ${x.model}(연식 ${x.years}) · 최근 28일(${(x.window ?? []).join('~')}) 신고 ${x.complaints}건 · ${parts}${harm ? ` · ${harm}` : ''}${recall}${catchall} — 소비자 신고라 결함 확정 아님, 국내 판매 차종 해당 여부는 회사 확인`,
+      fact: `미국 소비자 결함 신고 급증 · ${x.brand} ${x.model}(연식 ${x.years}) · 최근 28일(${(x.window ?? []).join('~')}) 신고 ${x.complaints}건${x.duplicates ? `(같은 글 거듭 낸 ${x.duplicates}건은 한 건으로)` : ''} · ${parts}${harm ? ` · ${harm}` : ''}${recall}${catchall} — 소비자 신고라 결함 확정 아님, 국내 판매 차종 해당 여부는 회사 확인`,
       url: x.url, check: tierX === 'C' ? undefined : (models.length ? hint(x.brand, [models[0], complaintWord(x.parts, x.samples) ?? '리콜'], [models[0]], models) : hint(x.brand, [complaintWord(x.parts, x.samples) ?? '리콜', '미국'])) });
   }
 
