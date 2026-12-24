@@ -2467,7 +2467,7 @@ export function usLinkLine(us, produced) {
     + (ahead.length ? ` · NHTSA에 없는 차명·연식 ${ahead.join(', ')}(아직 등록 전 연식일 수 있음)` : '')
     + (past.length ? ` · NHTSA에 없는 차명·연식 ${past.join(', ')}(그 연식엔 미국 차명이 달랐거나 미국에 안 팔렸을 수 있음 — 그 연식 리콜은 조회 안 됨)` : '');
   if (!(us.parts ?? []).length) return `${head}: 공지에서 부품 낱말을 못 찾아 맞춰 보지 않음(리콜 ${us.campaigns ?? 0}건 조회)${part}`;
-  if (!(us.matches ?? []).length) return `${head}: 같은 부품 낱말 리콜 없음(조회한 리콜 ${us.campaigns ?? 0}건 · 서비스 캠페인·보증 연장은 us_recalls 제조사 통신)${part}`;
+  if (!(us.matches ?? []).length) return `${head}: 같은 부품 낱말 리콜 없음(조회한 리콜 ${us.campaigns ?? 0}건${(us.ids ?? []).length ? `: ${us.ids.join('·')}${us.campaigns > us.ids.length ? ' 등' : ''}` : ''} · 서비스 캠페인·보증 연장은 us_recalls 제조사 통신)${part}`;
   const rows = us.matches.map((m) => `${m.campaign} 접수 ${m.received ?? '?'}${Number.isFinite(m.leadDays) ? (m.leadDays > 0 ? `(국내 공지보다 ${m.leadDays}일 앞)` : m.leadDays < 0 ? `(국내 공지보다 ${-m.leadDays}일 뒤)` : '(같은 날)') : ''}`
     + `${buildNote(m.received, produced)} · ${(m.models ?? []).join('·')} ${(m.years ?? []).join('·')} · 맞은 낱말 ${(m.parts ?? []).join('·')} · 「${clipText(m.summary ?? '', 160)}」 ${m.url}`);
   return `${head} — 같은 결함인지 미확인(리콜 원문·회사 확인)${part}\n     ${rows.join('\n     ')}`;

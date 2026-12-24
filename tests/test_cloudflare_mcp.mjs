@@ -15994,6 +15994,13 @@ test('무상수리 미국 리콜 대조: 국내 차대 코드로 정한 미국 �
   assert.doesNotMatch(usLinkLine({ at: '2026-12-20T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2021], gen: 'bad', parts: ['ECU'], matches: [] }), /같은 세대/);
 });
 
+test('무상수리 미국 리콜 대조(12-24): 맞는 리콜이 없으면 조회한 캠페인 번호를 적는다', () => {
+  const us = { at: '2026-12-24T11:38:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2021, 2022, 2023], parts: ['ECU', '퍼지 밸브'], campaigns: 3, ids: ['22V100000', '23V200000', '24V300000'], matches: [] };
+  assert.match(usLinkLine(us), /같은 부품 낱말 리콜 없음\(조회한 리콜 3건: 22V100000·23V200000·24V300000 · 서비스/);
+  assert.match(usLinkLine({ ...us, campaigns: 20 }), /조회한 리콜 20건: 22V100000·23V200000·24V300000 등 · /);
+  assert.match(usLinkLine({ ...us, ids: undefined }), /조회한 리콜 3건 · 서비스/);   // 옛 저장분은 그대로
+});
+
 test('무상수리 미국 리콜 대조(12-19): 처음·가운데·끝만 조회해 건너뛴 연식을 줄에 적는다', () => {
   const us = { at: '2026-12-19T06:10:00+09:00', status: 'ok', make: 'KIA', models: ['K5'], years: [2019, 2021, 2022], parts: ['ECU'], campaigns: 7, asked: ['K5 2019→OPTIMA'], matches: [] };
   assert.match(usLinkLine(us), /같은 부품 낱말 리콜 없음[^\n]* · 호출 수 때문에 처음·가운데·끝 연식만 조회 — 2020년형 리콜은 조회 안 함\(없음이 아님 · 통신 대조는 모든 연식\)/);
