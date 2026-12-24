@@ -570,6 +570,23 @@ class Enrich(unittest.TestCase):
         self.assertEqual(cands[0]["filing"]["compare"], ["회사 고유번호 없음 — 직전 비교 못 함 — 미확인"])
         self.assertEqual(cands[2]["filing"]["error"], "원문 조회 예산 초과 — 미확인")
 
+    def test_current_documents_come_before_previous_comparisons_12_24(self):
+        # 12-24 09:23 심사: 앞 후보들의 직전 공시 비교가 예산을 다 써서 OCI홀딩스 금전대여(12-23)가 원문 요점 없이 '예산 초과'
+        listing = {"status": "000", "total_page": 1, "list": [
+            {"rcept_no": "20260601800100", "rcept_dt": "20260601", "report_nm": "타인에대한채무보증결정"},
+            {"rcept_no": "20251103800200", "rcept_dt": "20251103", "report_nm": "타인에대한채무보증결정"}]}
+        docs = {"20261026800468": HDE, "20261223800391": HDE, "20260601800100": OTHER_PREV, "20251103800200": HDE_PREV}
+        old = {"id": "clue:old", "kind": "단서", "company": "HD현대일렉트릭", "title": "HD현대일렉트릭 · 타인에대한채무보증결정",
+               "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026800468"}
+        new = {"id": "clue:new", "kind": "단서", "company": "X", "title": "X · 타인에대한채무보증결정",
+               "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800391"}
+        corp = {"companies": {"HD현대일렉트릭": {"corp_code": "01205851"}}}
+        used = f.enrich([old, new], "k", corp, fetch_documents=lambda k, r: [docs[r]], get=lambda *x, **k: R(listing), budget=3)
+        self.assertEqual(used, 3)
+        self.assertIn("facts", new["filing"])   # 예전: old가 원문 1 + 직전 2로 예산 3을 다 써서 new는 '예산 초과'
+        self.assertIn("facts", old["filing"])
+        self.assertNotIn("error", old["filing"])
+
 
 if __name__ == "__main__":
     unittest.main()
