@@ -1876,7 +1876,8 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
   const env = opts.env;
   const now = new Date(Date.now() - 3600000).toISOString();
   const doc = { schema: 'page_watch/v1', generatedAt: now, status: 'complete', rules: [],
-    pages: [{ id: 'kia-us-ev4', company: '기아', label: '기아 미국 EV4', url: 'https://www.kia.com/us/en/ev4', status: 'redirected', finalUrl: 'https://www.kia.com/us/en', signals: {} },
+    pages: [{ id: 'kia-us-ev4', company: '기아', label: '기아 미국 EV4', url: 'https://www.kia.com/us/en/ev4', status: 'redirected', finalUrl: 'https://www.kia.com/us/en', signals: {},
+      redirectedSince: '2026-10-22T21:30:00Z', redirectedSinceKnown: false },  // 시험 시각 10-26 00:00Z 기준 3일 남짓
       { id: 'kia-us-ev9', company: '기아', label: '기아 미국 EV9', url: 'https://www.kia.com/us/en/ev9', status: 'ok', finalUrl: 'https://www.kia.com/us/en/ev9', signals: {} }],
     events: [
       { pageId: 'kia-us-ev4', scope: 'page', company: '기아', label: '기아 미국 EV4', url: 'https://www.kia.com/us/en/ev4', detectedAt: now, baselineSource: '직전 확인',
@@ -1893,6 +1894,8 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
   assert.match(t.text, /페이지 2\/2 열림/);
   assert.doesNotMatch(t.text, /미확인\(변화 없음 아님\)/);
   assert.match(t.text, /다른 주소로 넘어가는 페이지\(문구 비교 안 함[^)]*\): 기아 미국 EV4 → https:\/\/www\.kia\.com\/us\/en/);
+  // 12-24: 넘어간 지 얼마인지 — 첫 기록이 넘어간 상태였으면 그 전부터였을 수 있다고 적는다
+  assert.match(t.text, /기아 미국 EV4 → https:\/\/www\.kia\.com\/us\/en \(10-23 확인부터 · 4일째 — 그 전부터였을 수 있음\)/);
   assert.match(t.text, /페이지 넘어감: 이 주소가 https:\/\/www\.kia\.com\/us\/en\/vehicles\(으\)로 넘어간다/);
   assert.match(t.text, /주의: 이 주소는 https:\/\/www\.kia\.com\/us\/en\(으\)로 넘어가 있어/);
   const r = await call('radar_today', { include_minor: true }, opts);

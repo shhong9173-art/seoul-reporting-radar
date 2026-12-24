@@ -174,6 +174,20 @@ class Redirects(unittest.TestCase):
         self.assertEqual((page["status"], page["finalUrl"], page["signals"]), ("redirected", "https://www.kia.com/us/en", {}))
         self.assertEqual((doc["events"], doc["status"], calls), ([], "complete", [self.EV4["url"]]))  # 넘어감은 실패가 아니다
 
+    def test_redirect_start_is_kept_across_runs(self):
+        # 12-24: 넘어간 지 얼마인지 화면에 없었다 — 처음 넘어간 확인 시각을 이어 적는다
+        first = w.run([self.EV4], now=NOW, get=self.home, sleep=lambda s: None)
+        p1 = first["pages"][0]
+        self.assertEqual((p1["redirectedSince"][:10], p1["redirectedSinceKnown"]), (NOW.isoformat()[:10], False))  # 첫 확인 — 그 전부터였을 수 있음
+        later = w.run([self.EV4], now=NOW + dt.timedelta(days=5), previous=first, get=self.home, sleep=lambda s: None)
+        self.assertEqual((later["pages"][0]["redirectedSince"], later["pages"][0]["redirectedSinceKnown"]), (p1["redirectedSince"], False))
+        legacy = {"pages": [{**self.EV4, "status": "redirected", "finalUrl": "https://www.kia.com/us/en", "lastOk": "2026-11-01T06:30:00+09:00"}]}
+        p3 = w.run([self.EV4], now=NOW, previous=legacy, get=self.home, sleep=lambda s: None)["pages"][0]
+        self.assertEqual(p3["redirectedSinceKnown"], False)                                  # 예전 기록엔 시작 시각이 없다
+        ok = {"pages": [{**self.EV4, "status": "ok", "finalUrl": self.EV4["url"], "signals": {"price": ["$1"]}, "lastOk": "2026-11-01T06:30:00+09:00"}]}
+        p4 = w.run([self.EV4], now=NOW, previous=ok, get=self.home, sleep=lambda s: None)["pages"][0]
+        self.assertEqual(p4["redirectedSinceKnown"], True)                                   # 직전에 제 페이지였으니 이번에 넘어감
+
     def test_legacy_record_marks_earlier_changes_as_the_target_pages(self):
         prev = {"pages": [{**self.EV4, "status": "ok", "signals": {"price": ["STARTING AT $ 22,390"]}, "lastOk": "2026-10-28T06:31:00+09:00"}],
                 "events": [{"pageId": "kia-us-ev4", "scope": "page", "detectedAt": "2026-10-28T06:31:00+09:00", "added": {"price": ["STARTING AT $ 22,390"]}}]}

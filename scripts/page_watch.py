@@ -234,6 +234,14 @@ def run(pages, *, now, previous=None, get=None, sleep=time.sleep):
         final = res.get("final") or p["url"]
         if not same_page(p["url"], final):
             rec.update(status="redirected", finalUrl=final, lastOk=stamp, signals={})
+            # 12-24: 기아 미국 EV4가 다른 주소로 넘어간 지 얼마인지 화면에서 알 수 없었다 — 넘어가기 시작한 확인 시각을 이어 적는다
+            # (예전 기록엔 없으니 이번 실행부터 센다 — redirectedSinceKnown=False면 '그 전부터였을 수 있음')
+            if old and old.get("status") == "redirected":
+                rec["redirectedSince"] = old.get("redirectedSince") or stamp
+                rec["redirectedSinceKnown"] = bool(old.get("redirectedSince")) and old.get("redirectedSinceKnown", True)
+            else:
+                rec["redirectedSince"] = stamp
+                rec["redirectedSinceKnown"] = bool(old and old.get("status") == "ok")  # 실패 뒤라면 그 사이 언제 넘어갔는지 모름
             if old and "finalUrl" in old and old.get("status") != "redirected":
                 # 알던 페이지가 이번에 다른 주소로 넘어감
                 events.append({"pageId": p["id"], "scope": "page", "kind": "moved", "company": p["company"], "label": p["label"], "url": p["url"],

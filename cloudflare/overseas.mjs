@@ -333,6 +333,16 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   return out;
 }
 
+// 12-24: 다른 주소로 넘어간 지 얼마인지(page_watch.py redirectedSince) — 오래 넘어가 있으면 그 페이지 감시는 사실상 멈춘 것
+export function movedSince(ctx, p) {
+  const at = Date.parse(p?.redirectedSince ?? '');
+  if (!Number.isFinite(at)) return '';
+  const days = Math.floor((ctx.now.getTime() - at) / 86400000);
+  const kst = new Date(at + 9 * 3600000).toISOString();
+  const from = `${kst.slice(5, 10)}${p.redirectedSinceKnown === false ? ' 확인' : ''}부터`;
+  return ` (${from}${days >= 1 ? ` · ${days + 1}일째` : ''}${p.redirectedSinceKnown === false ? ' — 그 전부터였을 수 있음' : ''})`;
+}
+
 export async function pageChanges(ctx, args) {
   const days = clampInt(args.days, 1, 90, 14);
   const q = String(args.company ?? '').trim();
@@ -350,7 +360,7 @@ export async function pageChanges(ctx, args) {
   const runNote = await runFailNote(ctx, 'page-watch.yml', doc.generatedAt);
   if (runNote) out.push(runNote);
   if (failed.length) out.push(`미확인(변화 없음 아님): ${failed.map((p) => `${p.label}(${p.error})`).join(', ')}`);
-  if (moved.length) out.push(`다른 주소로 넘어가는 페이지(문구 비교 안 함 — 제 페이지로 열리면 '페이지 열림'): ${moved.map((p) => `${p.label} → ${p.finalUrl}`).join(', ')}`);
+  if (moved.length) out.push(`다른 주소로 넘어가는 페이지(문구 비교 안 함 — 제 페이지로 열리면 '페이지 열림'): ${moved.map((p) => `${p.label} → ${p.finalUrl}${movedSince(ctx, p)}`).join(', ')}`);
   out.push(...(doc.rules ?? []).map((r) => `규칙: ${r}`));
   for (const e of events.slice(0, clampInt(args.limit, 1, 40, 15))) {
     out.push(`\n${String(e.detectedAt).slice(0, 16)} · ${e.label}${e.scope === 'site' ? ' [사이트 공통]' : ''}`);
