@@ -150,7 +150,7 @@ def correction(documents):
     """정정신고 표: 정정사유와 (항목, 정정전, 정정후). '정정항목 | 정정전 | 정정후' 머리 줄 다음의 3칸 줄만 읽는다
     (2026-10-31 실제 공시로 형식 확인: 효성중공업 20261027800518 — 정정사유 '계약 사양 일부 변경에 따른 계약금액 조정',
     계약금액(원) 113,586,046,173 → 113,044,698,813). 정정 공시가 아니면 None."""
-    reason, changes, row_reasons, numbers, afters = None, [], [], [], []
+    reason, changes, row_reasons, numbers, afters, note, seen = None, [], [], [], [], None, False
     clip = lambda v: v if len(v) <= 120 else v[:117] + "…"  # noqa: E731
     for doc in documents:
         if not isinstance(doc, str):
@@ -171,7 +171,13 @@ def correction(documents):
                 # 거래소 수시공시 '정정항목 | 정정전 | 정정후', 주요사항보고서 등 '항 목 | 정정사유 | 정 정 전 | 정 정 후'
                 # (2026-10-31: LS전선 20261030000651 교환사채권발행결정 정정 — 사채만기일·청약일·납입일 11-09 → 11-06)
                 if keys[-2:] == ["정정전", "정정후"] and keys[0] in ("정정항목", "항목"):
-                    width = len(cells)
+                    width, seen = len(cells), True
+                    continue
+                # 12-24 운영: LS일렉트릭 20261223800475 정정 표 아래 한 칸 글 「금번 계약금액 변경은 … 수입신고인을 LS ELECTRIC AMERICA로
+                # 변경한 데 따른 것 … 공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다」 — 줄에는 '계약금액 -16.4%'만 남아 감액 기사처럼 읽혔다
+                if seen and note is None and len(cells) == 1 and not row[0].get("nested") and NOTE_SENTENCE.search(plain(cells[0])):
+                    note = sentences(plain(cells[0]), 220)
+                    width = 0
                     continue
                 if not width:
                     continue
@@ -212,6 +218,8 @@ def correction(documents):
     if not reason and not changes:
         return None
     out = {"reason": reason, "changes": changes[:10]}
+    if note:
+        out["note"] = note
     rule = ruling(reason, afters)
     if rule:
         out["ruling"] = rule
@@ -221,6 +229,19 @@ def correction(documents):
     if big:
         out["material"] = big
     return out
+
+
+# 정정 표 아래 회사가 적은 설명 한 칸(문장으로 끝나는 30자 넘는 글)
+NOTE_SENTENCE = re.compile(r"^.{30,}(?:니다|다|음|임)\.$", re.S)
+
+
+def sentences(text, n):
+    """n자 안에서 문장 끝(다. 음. 임.)으로 자른다 — 한 문장도 안 들어가면 n-1자 뒤에 …."""
+    t = re.sub(r"\s+", " ", text).strip()
+    if len(t) <= n:
+        return t
+    ends = [m.end() for m in re.finditer(r"(?:다|음|임)\.(?=\s|$)", t[:n])]
+    return t[:ends[-1]] if ends else t[:n - 1] + "…"
 
 
 # 소송·판결로 고친 정정(11-11 경쟁지 단독 역추적): 영풍 20261102800394 [기재정정]생산중단 — 정정사유 '조업정지처분취소 소송 1심 판결에
@@ -574,7 +595,8 @@ def correction_line(fix, kind=None):
     tail = [f"문구·표 변경 {len(texts)}곳({', '.join(texts[:3])}{' 등' if len(texts) > 3 else ''})"] if texts else []
     lead = [f"공시에 옮긴 판결·결정 문구 「{fix['ruling']}」(칸 줄바꿈을 띄어 씀 — 인용은 원문 대조)"] if fix.get("ruling") else []
     body = lead + parts[:5] + tail
-    return f"{head}: " + (" · ".join(body) if body else "바뀐 항목 표 없음")
+    note = f" · 회사가 적은 정정 설명 「{fix['note']}」" if fix.get("note") else ""
+    return f"{head}: " + (" · ".join(body) if body else "바뀐 항목 표 없음") + note
 
 
 def correction_short(fix):
