@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-24T01:54:47+09:00",
-  "deskGeneratedAt": "2026-12-23T08:36:38+09:00",
-  "crossGeneratedAt": "2026-12-24T01:48:17+09:00",
-  "triageGeneratedAt": "2026-12-24T01:48:17+09:00",
+  "generatedAt": "2026-12-24T11:54:16+09:00",
+  "deskGeneratedAt": "2026-12-24T10:43:28+09:00",
+  "crossGeneratedAt": "2026-12-24T11:31:02+09:00",
+  "triageGeneratedAt": "2026-12-24T11:31:02+09:00",
   "status": "research_only",
   "totalCurrentCandidates": 160,
   "dossiersDisplayed": 15,
   "mediaCompleteInDisplayed": 15,
-  "freshPublicationsInDisplayed": 5,
+  "freshPublicationsInDisplayed": 6,
   "sourceStatus": {
     "kipris": "validated_existing_snapshot",
     "dart": "partial_official_reference_snapshot",
@@ -267,6 +267,104 @@
       "publicationApproved": false,
       "cautions": [
         "dart_evidence_is_historical_context",
+        "indexed_news_needs_full_article_review"
+      ],
+      "questions": [
+        "동일 공개번호·청구항과 이전 특허의 우선권·패밀리/기술 차이를 확인했는가?",
+        "국가과제 과제번호와 수행기관 법인명이 이 특허의 출원인과 일치하는가?",
+        "공식 NTIS 수행과제 결과가 이 특허의 연구성과로 명시됐는가?",
+        "DART에 실제 차종·공장·생산공정 적용 근거가 있으며 기업이 확인했는가?",
+        "기보도, 회사 보도자료, 공개일과 관측일을 구분했는가?"
+      ]
+    },
+    {
+      "publicationNumber": "1020260178356",
+      "title": "초전도성 탄소 나노 튜브 복합재 및 이의 제조방법",
+      "companies": [
+        "기아",
+        "현대자동차"
+      ],
+      "outsideCoApplicants": [
+        "이화여자대학교 산학협력단"
+      ],
+      "publicationDate": "2026-12-22",
+      "daysSincePublication": 2,
+      "recentPatentWithin3Days": true,
+      "claim1OfficiallyRetrieved": false,
+      "claim1Excerpt": "",
+      "olderSameTitleSearchState": "not_checked",
+      "olderSameTitleSearchComplete": false,
+      "earlierPublicationsWithin35Days": [
+        {
+          "publicationNumber": "1020260175706",
+          "publicationDate": "20261214",
+          "title": "탄소나노튜브 섬유 및 이의 제조방법",
+          "similarity": 0.743,
+          "samePatentOrClaimProven": false
+        }
+      ],
+      "olderSameTitlePublications": [],
+      "officialClaim1Comparisons": [],
+      "patentNoveltyOrTechnicalSuperiorityProven": false,
+      "pressLookupCompleted": true,
+      "pressRisk": "indexed_articles_need_review",
+      "pressIndexArticlesForManualReview": [
+        {
+          "headline": "26명 다친 역삼동 방화 사건, 내년 2월 국민참여재판 결정 - 재경일보",
+          "url": "https://news.jkn.co.kr/post/1189081",
+          "headlineRelation": "weak_or_generic_index_hit",
+          "samePatentConfirmed": false
+        },
+        {
+          "headline": "미국, 2027년부터 여자테니스 빌리진킹컵 파이널스 개최 - 이투데이",
+          "url": "https://www.etoday.co.kr/news/view/2664455",
+          "headlineRelation": "weak_or_generic_index_hit",
+          "samePatentConfirmed": false
+        },
+        {
+          "headline": "‘호주 여자축구 간판’ 샘 커, 6개월 만에 첼시 복귀…3년 6개월 계약 - 이투데이",
+          "url": "https://www.etoday.co.kr/news/view/2664438",
+          "headlineRelation": "weak_or_generic_index_hit",
+          "samePatentConfirmed": false
+        }
+      ],
+      "pressEarlierCoverageProven": false,
+      "candidateStage": "source_review_company_call",
+      "eligibleForResearchQueue": true,
+      "dartDocuments": [
+        {
+          "relation": "same_issuer_only_no_patent_relation",
+          "type": "dart_business_table",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "filingDate": "2026-11-16",
+          "filedWithin3Days": false,
+          "technicalTerms": [],
+          "patentBusinessRelationshipProven": false
+        },
+        {
+          "relation": "same_issuer_only_no_patent_relation",
+          "type": "dart_business_table",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "filingDate": "2026-11-16",
+          "filedWithin3Days": false,
+          "technicalTerms": [],
+          "patentBusinessRelationshipProven": false
+        }
+      ],
+      "dartRecentDocuments": 0,
+      "ntisResearchQueries": [],
+      "ntisProjectApiStatus": "not_connected",
+      "ntisProjectConfirmed": false,
+      "irisProjectResultStatus": "not_connected",
+      "officialResearchProjectAwardConfirmed": false,
+      "patentToProjectIdentityVerified": false,
+      "commercialApplicationVerified": false,
+      "industryImpactVerified": false,
+      "exclusiveVerified": false,
+      "publicationApproved": false,
+      "cautions": [
+        "dart_evidence_is_historical_context",
+        "earlier_patent_titles_need_claim_and_family_comparison",
         "indexed_news_needs_full_article_review"
       ],
       "questions": [
@@ -1070,66 +1168,6 @@
           "type": "dart_business_table",
           "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001028",
           "filingDate": "2026-11-16",
-          "filedWithin3Days": false,
-          "technicalTerms": [],
-          "patentBusinessRelationshipProven": false
-        }
-      ],
-      "dartRecentDocuments": 0,
-      "ntisResearchQueries": [],
-      "ntisProjectApiStatus": "not_connected",
-      "ntisProjectConfirmed": false,
-      "irisProjectResultStatus": "not_connected",
-      "officialResearchProjectAwardConfirmed": false,
-      "patentToProjectIdentityVerified": false,
-      "commercialApplicationVerified": false,
-      "industryImpactVerified": false,
-      "exclusiveVerified": false,
-      "publicationApproved": false,
-      "cautions": [
-        "old_patent_publication_not_new_event",
-        "dart_evidence_is_historical_context"
-      ],
-      "questions": [
-        "동일 공개번호·청구항과 이전 특허의 우선권·패밀리/기술 차이를 확인했는가?",
-        "국가과제 과제번호와 수행기관 법인명이 이 특허의 출원인과 일치하는가?",
-        "공식 NTIS 수행과제 결과가 이 특허의 연구성과로 명시됐는가?",
-        "DART에 실제 차종·공장·생산공정 적용 근거가 있으며 기업이 확인했는가?",
-        "기보도, 회사 보도자료, 공개일과 관측일을 구분했는가?"
-      ]
-    },
-    {
-      "publicationNumber": "1020260175072",
-      "title": "사용자 프롬프트 기반 코드 자동 생성을 위한 데이터 처리",
-      "companies": [
-        "현대모비스"
-      ],
-      "outsideCoApplicants": [
-        "포항공과대학교 산학협력단"
-      ],
-      "publicationDate": "2026-12-11",
-      "daysSincePublication": 13,
-      "recentPatentWithin3Days": false,
-      "claim1OfficiallyRetrieved": false,
-      "claim1Excerpt": "",
-      "olderSameTitleSearchState": "searched_same_title_only",
-      "olderSameTitleSearchComplete": false,
-      "earlierPublicationsWithin35Days": [],
-      "olderSameTitlePublications": [],
-      "officialClaim1Comparisons": [],
-      "patentNoveltyOrTechnicalSuperiorityProven": false,
-      "pressLookupCompleted": true,
-      "pressRisk": "index_no_hits_not_proof",
-      "pressIndexArticlesForManualReview": [],
-      "pressEarlierCoverageProven": false,
-      "candidateStage": "source_review_company_call",
-      "eligibleForResearchQueue": true,
-      "dartDocuments": [
-        {
-          "relation": "same_issuer_only_no_patent_relation",
-          "type": "dart_business_table",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004065",
-          "filingDate": "2026-08-14",
           "filedWithin3Days": false,
           "technicalTerms": [],
           "patentBusinessRelationshipProven": false
