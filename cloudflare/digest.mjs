@@ -11,7 +11,7 @@ import { alertHealth, taskHealth } from './alert_health.mjs';
 import { runsHealth } from './gh_runs.mjs';
 import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKey } from './stack_memo.mjs';
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
-import { MAX_TEXT, beatName, clampInt, fetchJson, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, beatName, clampInt, fetchJson, g2bAheadNote, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
 import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
@@ -1368,7 +1368,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
         + ` · 수요기관 ${x.buyer || '?'} · 계약일 ${x.date || '미기재'}${x.period ? ` · 기간 ${x.period}` : ''} · 계약번호 ${x.contractNo}`
         + (changed ? ` · 계약금액 바뀜 ${eokC(x.prevAmount)}→${eokC(x.amount)}${x.sameRef ? `(같은 계약참조번호 앞 계약 ${x.sameRef}의 변경·차수)` : ''}` : '')
         + (viaAward ? ` · 앞서 낙찰로 잡힌 공고(${x.noticeNo})의 계약` : '') + otherCorpNote(oc)
-        + (late > G2B_LATE_NOTE ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${late}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : '')
+        + (late > G2B_LATE_NOTE ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${late}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : '') + g2bAheadNote(x)
         // 단가계약(관급 철근·전선 등 제3자단가)의 금액은 계약 기간 동안의 한도·추정일 수 있다 — 실제 납품액이 아니다
         + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약 — 금액은 한도·추정일 수 있음(실제 납품액 아님)' : '')
         + ' — 조달청 계약정보(원문: 나라장터 계약번호 조회)',

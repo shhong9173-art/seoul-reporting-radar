@@ -9390,6 +9390,27 @@ test('나라장터 계약 표시(12-01 운영): 계약번호만 다른 같은 �
   assert.deepEqual([g2bLateDays({ date: '2025-10-01', registered: '2026-12-01 10:00:00' }), g2bLateDays({ date: '', registered: '2026-12-01' })], [426, 0]);
 });
 
+test('나라장터 계약 12-24: 계약일 칸이 등록일보다 뒤인 줄(2027-12-10)은 날짜 그대로 두고 사정을 적는다', async () => {
+  const opts = PRIVATE();
+  const env = opts.env;
+  const now = new Date(Date.now() - 3600000).toISOString();
+  const day = (d) => new Date(Date.now() + 9 * 3600000 + d * 86400000).toISOString().slice(0, 10);
+  const g2bContracts = [
+    { id: 'g2bcntrct:R26TE20878962', kind: '공사', contractNo: 'R26TE20878962', title: '동계 신촌지구 마을하수도 설치공사(4차)', corp: '두산에너빌리티 주식회사·주식회사 다른건설', bizno: '6098104684',
+      partners: 2, companies: ['두산에너빌리티'], related: [], amount: 4945539000, total: 19727356000, method: '일반경쟁', buyer: '전북특별자치도 순창군', agency: '조달청 전북지방조달청',
+      date: day(351), period: '금차 300일, 총공사 1150일', registered: `${day(-1)} 09:00:00`, big: true, firstSeen: now, isNew: true },
+    { id: 'g2bcntrct:R26TE21230570', kind: '용역', contractNo: 'R26TE21230570', title: '2027년 공무용 차 대체 EV공유차량 임차용역', corp: '기아 주식회사', bizno: '1198102316',
+      partners: 1, companies: ['기아'], related: [], amount: 172389600, method: '수의계약', buyer: '경기도 광명시', agency: '경기도 광명시',
+      date: day(-1), registered: `${day(-1)} 10:00:00`, big: false, firstSeen: now, isNew: true }];
+  const ks = { schema: 'kr_signals/v1', generatedAt: now, status: 'complete', checks: [{ source: '나라장터 계약', status: 'ok' }], g2bContracts, npsVotes: [], decisions: [], prices: [], events: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-signals', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(ks) }), env, {})).status, 200);
+  const k = (await call('kr_signals', { section: 'g2b' }, opts)).text;
+  assert.match(k, new RegExp(`계약번호 R26TE20878962[^\\n]* · 계약일 칸\\(${day(351)}\\)이 등록일\\(${day(-1)}\\)보다 뒤 — 차수·임차 시작일을 적었거나 입력 오류일 수 있음`));
+  assert.doesNotMatch(k, /R26TE21230570[^\n]*계약일 칸/);                     // 같은 날 등록은 그대로
+  const r = (await call('radar_today', { include_minor: true }, opts)).text;
+  assert.match(r, /계약번호 R26TE20878962[^\n]*보다 뒤 — 차수·임차 시작일을 적었거나 입력 오류일 수 있음/);
+});
+
 test('나라장터 계약 표시(12-12 운영): 금액 변경 줄이 앞 계약으로 가리킨 줄은 따로 안 보인다', async () => {
   const opts = PRIVATE();
   const env = opts.env;
