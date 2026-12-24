@@ -2783,6 +2783,22 @@ test('radar_today: scoop candidates count as new only when first screened inside
   assert.match(s.text, /상변태 기반 판재 냉각/);  // 후보 목록에는 남는다
 });
 
+test('radar_today 12-24: 접수 14일 뒤에 처음 심사한 사업보고서 수치 단서는 새 항목이어도 참고(C)', async () => {
+  const env = PRIVATE().env;
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600000).toISOString();
+  const kst = (d) => new Date(now + 9 * 3600000 - d * 86400000).toISOString().slice(0, 10);
+  const doc = { schema: 'scoop_screen/v1', generatedAt: iso(1), counts: {}, candidates: [
+    { id: 'clue:latemetric', kind: null, source: 'DART_METRIC', company: '고려아연', title: '고려아연 · 금 — 공식 2025→2026 동일기간·단위 숫자 9.29 → 7.34 (톤) · 생산실적 표(지배회사)', verdict: '미보도 후보', published: kst(38), firstSeen: iso(2), url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994' },
+    { id: 'clue:freshmetric', kind: null, source: 'DART_METRIC', company: '현대제철', title: '현대제철 · 봉형강 — 공식 2025→2026 동일기간·단위 숫자 100 → 80 (천톤)', verdict: '미보도 후보', published: kst(3), firstSeen: iso(2), url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261221000001' }] };
+  await worker.fetch(new Request(ORIGIN + '/ingest/scoop-screen', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const r = (await call('radar_today', { include_minor: true }, { path: `/mcp/${TOKEN}`, env })).text;
+  const ab = r.split('[C · ')[0];
+  assert.match(ab, /봉형강 — 공식 2025→2026/);           // 늦지 않은 수치 단서는 그대로(B)
+  assert.doesNotMatch(ab, /금 — 공식 2025→2026/);
+  assert.match(r.split('[C · ')[1], /9\.29 → 7\.34 \(톤\).*접수 38일 뒤에 레이더가 처음 심사\(밀린 단서/);
+});
+
 test('radar_today(12-18): 지분공시 단서 중 비율 그대로(증감 0)는 미보도 후보여도 B — 단독 데스크 실적 유형(공시)으로 안 감', async () => {
   const env = PRIVATE().env;
   const now = Date.now();
