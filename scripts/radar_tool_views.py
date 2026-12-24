@@ -265,7 +265,10 @@ def correction_note(x):
 
     label, before, after = first.get("fieldLabel"), first.get("before"), first.get("after")
     after = shown_after(str(label or ""), before, after) if isinstance(after, str) or after is None else after
-    return f"정정표: {label} {before} → {after} (발행인 기재, 원공시 독립 대조 전)"
+    # 12-24: 정정 표 아래 회사가 적은 설명(dart_lineage.issuer_table_evidence의 issuerNote)도 붙인다 — 오늘의 레이더·단독 화면과 같은 문구
+    note = (x.get("issuerCorrectionTable") or {}).get("issuerNote")
+    tail = f" · 회사가 적은 정정 설명 「{note}」" if isinstance(note, str) and note.strip() else ""
+    return f"정정표: {label} {before} → {after} (발행인 기재, 원공시 독립 대조 전){tail}"
 
 
 def from_dart_beat(data):

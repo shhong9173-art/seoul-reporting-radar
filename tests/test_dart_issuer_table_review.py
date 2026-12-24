@@ -142,4 +142,23 @@ class IssuerOnlyCorrectionEvidence(unittest.TestCase):
         self.assertEqual(result["revisionEditorialClass"],
                          "no_supported_material_revision_observed")
 
+    def test_issuer_note_under_correction_table_is_kept_12_24(self):
+        # 12-24 radar_clues: LS일렉트릭 20261223800475 메모가 계약금액 감소만 적어 감액 계약처럼 읽혔다 —
+        # 정정 표 아래 회사가 적은 설명(관세 부담 주체 변경, 축소·취소 아님)을 issuerNote로 둔다
+        doc=("<HTML><BODY><TABLE><TR><TD>3. 정정사유</TD><TD>계약금액 변경</TD></TR>"
+             "<TR><TH>정정항목</TH><TH>정정전</TH><TH>정정후</TH></TR>"
+             "<TR><TD>계약금액(원)</TD><TD>138,190,662,343</TD><TD>115,592,674,853</TD></TR></TABLE>"
+             "<TABLE><TR><TD>금번 계약금액 변경은 수입신고인 및 관세납부 주체를 LS ELECTRIC AMERICA Inc.로 변경한 데 따른 것입니다. "
+             "공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다.</TD></TR></TABLE></BODY></HTML>")
+        out=lineage.issuer_table_evidence([doc],lineage.source_link(RECEIPT))
+        self.assertTrue(out["changes"])
+        self.assertTrue(out["issuerNote"].endswith("계약 취소에 따른 감액은 아닙니다."))
+        # 설명 없는 정정은 칸을 만들지 않는다
+        self.assertNotIn("issuerNote",lineage.issuer_table_evidence([correction_document()],lineage.source_link(RECEIPT)))
+        import radar_tool_views as views
+        memo=views.correction_note({"issuerCorrectionTable":out})
+        self.assertIn("계약금액(원) 138,190,662,343 → 115,592,674,853",memo)
+        self.assertTrue(memo.endswith("회사가 적은 정정 설명 「금번 계약금액 변경은 수입신고인 및 관세납부 주체를 LS ELECTRIC AMERICA Inc.로 "
+                                      "변경한 데 따른 것입니다. 공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다.」"))
+
 if __name__=="__main__":unittest.main()

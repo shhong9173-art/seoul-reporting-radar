@@ -247,7 +247,16 @@ def issuer_table_evidence(documents, source_url):
             "oneSideUnspecified":before in ("-","미정","미기재") or
                                  after in ("-","미정","미기재")
         })
-    return {
+    # 12-24 radar_clues: LS일렉트릭 20261223800475 정정 메모가 '계약금액(원) 138,190,662,343 → 115,592,674,853'뿐이라
+    # 감액 계약처럼 읽혔다 — 정정 표 아래 회사가 적은 설명(「…공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다」)을
+    # 오늘의 레이더·단독 화면(#2547, dart_filing_facts.correction)과 같은 규칙으로 함께 둔다. 회사 주장이라 검증 아님.
+    note=None
+    try:
+        from dart_filing_facts import correction as filing_correction
+        note=(filing_correction([d for d in documents[:12] if isinstance(d,str)]) or {}).get("note")
+    except Exception:  # noqa: BLE001 — 설명은 덧붙임일 뿐, 표 읽기를 막지 않는다
+        note=None
+    out={
         "status":("issuer_table_material_changes_for_review" if changes
                   else "issuer_table_unavailable_or_nonmaterial"),
         "changes":changes[:8],
@@ -257,6 +266,9 @@ def issuer_table_evidence(documents, source_url):
         "independentOriginalDocumentCompared":False,
         "sourceUrl":source_url
     }
+    if note:
+        out["issuerNote"]=note
+    return out
 
 
 def reference_date(documents, source_url):
