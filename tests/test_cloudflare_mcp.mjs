@@ -7429,6 +7429,25 @@ test('us_recalls(12-12): 300자에서 자른 결함·조사 요약 원문 끝에
   assert.ok(summary.endsWith('…') && summary.length <= 301, summary);
 });
 
+test('scoop_desk 12-24: 미국 결함 조사(odi:)의 날짜 전 기사는 옛 사건 경고 대신 리콜·조사 문구', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const day = new Date(Date.now() + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+  const doc = { schema: 'us_recalls/v1', generatedAt: iso(1), windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok', rows: 1 }], rules: [], recalls: [],
+    invLookbackDays: 120,
+    investigations: [{ id: 'odi:DP26017', action: 'DP26017', type: '결함 청원 검토(DP)', kind: '조사 개시', opened: day, closed: null, models: 'KIA SELTOS 2021',
+      component: 'POWER TRAIN:AUTOMATIC TRANSMISSION', subject: 'Intelligent Variable Transmission (IVT) Failure', summary: 'IVT failure.', recallCampaigns: [], tier: 'A',
+      why: [{ role: '제조사(출입처 브랜드)', beat: '기아', name: '기아' }], beat: ['기아'], url: 'https://www.nhtsa.gov/recalls?nhtsaId=DP26017', firstSeen: iso(2), isNew: true }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/us-recalls', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/radar-check', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({
+    schema: 'radar_check/v1', generatedAt: iso(1), items: [{ id: 'odi:DP26017', verdict: '미보도 후보', checkedAt: iso(1), queries: ['기아 미국'], channels: { naver: { status: 'ok' } },
+      evidence: [{ before: true, date: '2026-12-08', channel: 'naver', title: "기아, 美 고객 만족도 '새 역사' 썼다…JD파워 판매 조사 첫 1위", url: 'https://www.theguru.co.kr/news/article.html?no=110765' }] }] }) }), env, {})).status, 200);
+  const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(fresh, /DP26017/);
+  assert.match(fresh, /⚠ 항목 날짜 전 기사가 있다\(2026-12-08 「기아, 美 고객 만족도 '새 역사' 썼다…JD파워 판매 조사 첫 1위」\) — 같은 브랜드의 다른 리콜·조사이거나 같은 결함의 앞 단계/);
+  assert.doesNotMatch(fresh, /임원 명단·정기보고서류/);
+});
+
 test('us_recalls(12-19): 제조사가 둘 이상이면 잡힌 사실에 차종을 제조사별로, 없으면 예전대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
