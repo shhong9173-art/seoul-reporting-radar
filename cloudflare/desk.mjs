@@ -7,21 +7,15 @@
 //  ④ 기자가 실제로 단독을 쓴 유형부터 보여 준다.
 // 유형 표(DESK_TYPES)의 근거는 기자의 판정 기록이다 — 바꾸는 건 기자가 정한다.
 import { MAX_TEXT, clampInt, hasQuery, matchesQuery, textResult } from './common.mjs';
-import { clipAt, isPatentItem, kstStamp, ktcHint, ledgerMark, motirTradeHint, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
+import { clipAt, isPatentItem, kstStamp, ktcHint, ledgerMark, motirTradeHint, noEventWords, noteAlertable, pressLines, radarTodayData, rivalPaceLine } from './digest.mjs';
 import { EXCLUDING, companiesIn, entryLabel } from './handled.mjs';
 import { AHEAD_NOTE, aheadLine, foreignAhead } from './ahead.mjs';
 import { naverNews } from './live_tools.mjs';
 
 // 알림 직전 네이버 대조: 사건 낱말에서 뺄 흔한 말(radar_press_check.GENERIC과 같게)
 const QUICK_GENERIC = new Set(['미국', '공장', '계약']);
-// 12-24: 대조 힌트는 있는데 사건 낱말(흔한 말·지명을 뺀 낱말)이 없으면 자동 대조(radar_press_check.event_words)가 보지 않는다 — 국회 법안은 예외
-// (12-24 운영: 인도 법인 'Additional details' 공시(B, 12-22 21:09)는 힌트가 '인도'뿐이라 세 번 실행이 지나도 '아직 대조 전(다음 자동 대조 …)'으로 떴다)
-export const noEventWords = (x) => {
-  const c = x?.check;
-  if (!c || typeof c !== 'object' || x.watch === W.bills) return false;
-  const places = new Set((c.places ?? []).map(String));
-  return !(c.terms ?? []).map(String).some((t) => t.trim() && !QUICK_GENERIC.has(t) && !places.has(t));
-};
+// 12-24: 사건 낱말 없는 대조 힌트 판단은 digest.mjs(radar_today 머리 '대조 전' 셈과 같은 규칙) — 여기선 다시 내보낸다
+export { noEventWords };
 // 알림 직전 네이버 대조에 쓰는 이름 — 기사 제목에 실제로 쓰는 이름(첫째가 질의). 보도 대조(scoop_screen ALIASES·PRESS_NAME)와 같게
 const PRESS_NAMES = { '메르세데스-벤츠 코리아': ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'], 메르세데스벤츠코리아: ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'],
   BMW코리아: ['BMW'], 폭스바겐코리아: ['폭스바겐'], 아우디코리아: ['아우디'], 혼다코리아: ['혼다'], 현대차: ['현대차', '현대자동차'], HL만도: ['HL만도', '만도'],

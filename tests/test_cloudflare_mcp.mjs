@@ -2742,6 +2742,29 @@ test('radar_today A 머리 보도 대조 수(12-13): 단독 후보 심사 줄의
   assert.match(a, /\(보도 대조 자동 [^)]*?: 미보도 후보 2 · 관련 보도 있음 0 · 미확인 0 · 대조 안 함 0/);
 });
 
+test('radar_today 12-24: 마지막 자동 대조 뒤 잡힌 항목은 \'대조 안 함\'이 아니라 \'대조 전\'으로 센다', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const day = (h) => new Date(Date.now() - h * 3600000 + 9 * 3600000).toISOString().slice(0, 10);
+  const post = (name, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const title = '무역위, 중국산 폴리염화비닐 서스펜션 수지 덤핑조사 예비판정';
+  assert.equal((await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [], events: [
+    { id: 'ktc:news:00002305', pageId: 'ktc', ktcKind: 'news', tier: 'B', company: '한화솔루션', label: '무역위 보도자료', detectedAt: iso(1), url: 'https://www.ktc.go.kr/boardView.do?bbs_id=00002305',
+      text: `${title} (등록 ${day(1)}) · 첨부(PDF)의 신청인 — 중국산 폴리염화비닐 서스펜션 수지: 한화솔루션` }] })).status, 200);
+  assert.equal((await post('radar-check', { schema: 'radar_check/v1', generatedAt: iso(4), items: [] })).status, 200);
+  const today = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  const row = today.split('\n').findIndex((l) => l.includes('ktc:news:00002305'));
+  assert.ok(row > 0, today);
+  assert.match(today, /미확인 0 · 대조 전 1\(그 뒤 잡힘 — 다음 자동 대조에\) · 대조 안 함 0 — 미보도 후보부터/);
+  assert.match(today, /보도 대조: 아직 안 함 — 마지막 자동 대조\([^)]+\) 뒤 잡힘 · 다음 대조\(평일 08:50·12:50·18:50·주말 21:00\)에 봄, 급하면 news_check/);
+  const { notYetChecked } = await import('../cloudflare/digest.mjs');
+  const hint = { who: '롯데케미칼', terms: ['배출허용기준'] };
+  assert.equal(notYetChecked({ date: '2026-12-24T03:20:00Z', check: hint }, '2026-12-23T23:50:00Z'), true);    // 12:20 잡힘, 08:50 대조 뒤
+  assert.equal(notYetChecked({ date: '2026-12-23T22:00:00Z', check: hint }, '2026-12-23T23:50:00Z'), false);   // 대조 앞에 잡혔는데 빠짐 → 대조 안 함
+  assert.equal(notYetChecked({ date: '2026-12-24T03:20:00Z', check: { who: '롯데케미칼', terms: [] } }, '2026-12-23T23:50:00Z'), false);   // 대조 낱말 없음
+  assert.equal(notYetChecked({ date: '2026-12-24T03:20:00Z' }, '2026-12-23T23:50:00Z'), false);
+});
+
 test('radar_today 12-24: 같은 미국 관보 문서의 심사 단서 줄은 무역구제 줄 하나로 접는다(등급은 높은 쪽)', async () => {
   const env = PRIVATE().env;
   const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
