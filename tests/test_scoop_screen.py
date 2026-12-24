@@ -1049,6 +1049,24 @@ class Screen(unittest.TestCase):
         self.assertEqual(s.SPACED_CELL.sub(lambda m: m.group(0).replace(" ", ""), "임원 및 주요주주 · 매 출 액/기 타"), "임원 및 주요주주 · 매출액/기타")
         self.assertIn("운 송", s.from_clue({**clue, "source": "DART"})["title"])   # 다른 원천은 그대로
 
+    def test_metric_clue_with_decimal_values_12_24(self):
+        # 12-24 08:36 미보도 후보: '고려아연 · 금 — … 숫자 9.29 → 7.34 (톤) · 생산실적 표(지배회사)' — 소수를 못 읽어 수치 대조가 없었고
+        # 표 머리의 보고 주체까지 낱말로 써서 "고려아연 생산실적 지배회사"로 찾았다
+        clue = {"id": "c43bd7f4", "team": "철강·비철", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["고려아연"],
+                "tier": "공개 원자료 추적", "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000994",
+                "title": "고려아연 · 금 — 공식 2025→2026 동일기간·단위 숫자 9.29 → 7.34 (톤) · 생산실적 표(지배회사)"}
+        c = s.from_clue(clue)
+        self.assertEqual(c["unit"], "톤")
+        self.assertEqual(c["numbers"], ["7.34", "9.29"])
+        self.assertEqual(c["ratios"], ["21.0%"])
+        self.assertEqual(c["terms"], ["생산실적"])
+        self.assertFalse(any("지배회사" in q for q in s.queries(c)), s.queries(c))
+        # 낱말이 남는 표 칸은 숫자 뒤 표 이름을 쓰지 않는다
+        tire = s.from_clue({**clue, "companies": ["한국타이어"],
+                            "title": "한국타이어앤테크놀로지 · 생산설비 — 공식 2025→2026 동일기간·단위 숫자 65510 → 43158 (백만원) · 생산실적 표(기타부문-일반기계)"})
+        self.assertEqual(tire["terms"], ["생산설비"])
+        self.assertIn("655억", tire["numbers"])
+
     def test_metric_clue_words_only_in_article_body_are_not_coverage_12_20(self):
         # 12-20 03:13 심사: '금호석유화학 · 운송/서비스' 6757→8402(백만원)가 자회사 석탄 붕괴 사고 기사(본문 '운송·서비스')로 '관련 보도 있음'
         clue = {"id": "3cc5591e", "team": "화학·소재", "published": "2026-11-16", "source": "DART_METRIC", "companies": ["금호석유화학"],
