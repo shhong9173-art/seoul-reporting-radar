@@ -2503,10 +2503,17 @@ test('kr_official workforce: 취득−상실이 가입자 증감과 크게 다�
       // 12-23 한화솔루션 본사: -17명인데 취득 9·상실 8(+1) — 수집기 변화 줄과 같은 기준으로 목록에도 적는다
       { id: 'q', company: '한화솔루션', name: '한화솔루션 주식회사', status: '1', history: { 202610: { members: 681, acq: 9, loss: 8 }, 202609: { members: 698 } } },
       // 포스코 +750명·취득 860·상실 179(+681): 차이 69명은 증감 폭의 절반 아래라 붙이지 않는다
-      { id: 'p', company: '포스코', name: '주식회사포스코', status: '1', history: { 202610: { members: 17671, acq: 860, loss: 179 }, 202609: { members: 16921 } } }] };
+      { id: 'p', company: '포스코', name: '주식회사포스코', status: '1', history: { 202610: { members: 17671, acq: 860, loss: 179 }, 202609: { members: 16921 } } },
+      // 12-24 운영: 국민연금 사업장 이름의 전각 괄호
+      { id: 'l', company: 'LS전선', name: '엘에스전선（주）', status: '1', history: { 202610: { members: 120 }, 202609: { members: 121 } } }] };
+  doc.events.push({ id: 'wf:delta:l:202610', kind: '인력 변동', tier: 'B', company: 'LS전선', month: '202610', detectedAt: '2026-10-25T15:50:00+09:00',
+    text: '엘에스전선（주）(경기도 안양시 동안구) 국민연금 가입자 140→120명(-20명, -14.3%) — 2026-10 자료' });
   const post = await worker.fetch(new Request(ORIGIN + '/ingest/kr-workforce', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
   assert.equal(post.status, 200);
   const r = await call('kr_official', { section: 'workforce' }, { path: `/mcp/${TOKEN}`, env });
+  assert.match(r.text, /LS전선 · 엘에스전선\(주\) · 가입자 120명/);
+  assert.match(r.text, /LS전선: 엘에스전선\(주\)\(경기도 안양시 동안구\) 국민연금 가입자 140→120명/);
+  assert.doesNotMatch(r.text, /[（）]/);
   assert.match(r.text, /현대자동차\(주\) · 가입자 65,820명 \(지난달 -956, -1\.4%\) · 그달 취득 315·상실 438 — 취득−상실 -123명이 가입자 증감과 다름\(국민연금 표의 두 칸 차이 · 이유 미확인\) · 2개월 보관/);
   // -82와 -93처럼 가까우면 붙이지 않는다
   assert.match(r.text, /AutoLand화성 · 가입자 11,493명 \(지난달 -93, -0\.8%\) · 그달 취득 3·상실 85 · 2개월 보관/);
