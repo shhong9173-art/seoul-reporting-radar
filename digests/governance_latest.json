@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-24T07:41:11+09:00",
- "windowStart": "2026-11-24",
+ "generatedAt": "2026-12-25T07:44:35+09:00",
+ "windowStart": "2026-11-25",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -396,7 +396,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 39,
-   "rowsInWindow": 4
+   "rowsInWindow": 1
   },
   {
    "company": "HD현대일렉트릭",
@@ -577,8 +577,8 @@
    "company": "OCI",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 7,
-   "rowsInWindow": 0
+   "rowsReturned": 8,
+   "rowsInWindow": 1
   },
   {
    "company": "OCI",
@@ -747,8 +747,25 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 33,
+ "count": 31,
  "items": [
+  {
+   "company": "OCI",
+   "team": "화학·소재",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-24",
+   "receiptNo": "20261224000465",
+   "reporter": "OCI홀딩스",
+   "reportType": "일반",
+   "shares": 4154182.0,
+   "sharesChange": -7197.0,
+   "ratio": 46.93,
+   "ratioChange": 0.45,
+   "reason": "장내매도에 따른 보유주식수 및 보유비율 등 변동",
+   "tags": [],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261224000465"
+  },
   {
    "company": "두산에너빌리티",
    "team": "전력·에너지",
@@ -1051,24 +1068,6 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000120"
   },
   {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-24",
-   "receiptNo": "20261124000242",
-   "reporter": "김영기",
-   "role": "등기임원 대표이사",
-   "shares": 300.0,
-   "sharesChange": 300.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [
-    "[최고경영진]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000242"
-  },
-  {
    "company": "한화솔루션",
    "team": "화학·소재",
    "kind": "자사주 처분 결정",
@@ -1310,38 +1309,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000335"
-  },
-  {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-24",
-   "receiptNo": "20261124000101",
-   "reporter": "이재웅",
-   "role": "비등기임원 상무",
-   "shares": 130.0,
-   "sharesChange": 130.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000101"
-  },
-  {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-24",
-   "receiptNo": "20261124000102",
-   "reporter": "김관중",
-   "role": "비등기임원 전무",
-   "shares": 130.0,
-   "sharesChange": 130.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261124000102"
   }
  ],
  "rules": [
