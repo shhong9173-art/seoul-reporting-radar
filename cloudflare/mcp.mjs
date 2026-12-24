@@ -247,9 +247,13 @@ async function markHandled(ctx, result) {
   try {
     const part = (result?.content ?? []).find((c) => c.type === 'text');
     if (!part || result.isError) return result;
-    const { text, marked } = annotateHandled(part.text, await loadLedger(ctx));
+    const { text, marked, later = 0 } = annotateHandled(part.text, await loadLedger(ctx));
     if (!marked) return result;
-    part.text = `${text}\n\n처리 장부: 〔이미 처리〕 ${marked}건은 기자가 킬·보류(답변 대기·예약·후배에게 넘김)·작성 중으로 남긴 건이다 — 단독 후보로 다시 내지 않는다. 〔처리 이력 있음〕은 처리한 뒤 새로 잡힌 줄이라 새 사실인지 확인한다.`;
+    // 12-24 운영: trade_remedies(ahead)에 〔처리 이력 있음〕 한 줄뿐인데 꼬리말이 '〔이미 처리〕 1건'이라 적었다 — 두 표시를 따로 센다
+    const done = marked - later;
+    const parts = [done ? `〔이미 처리〕 ${done}건은 기자가 킬·보류(답변 대기·예약·후배에게 넘김)·작성 중으로 남긴 건이다 — 단독 후보로 다시 내지 않는다.` : '',
+      later ? `〔처리 이력 있음〕 ${later}건은 처리한 뒤 새로 잡힌 줄이라 새 사실인지 확인한다.` : ''].filter(Boolean);
+    part.text = `${text}\n\n처리 장부: ${parts.join(' ')}`;
     return result;
   } catch {
     return result;

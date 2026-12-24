@@ -307,7 +307,7 @@ function urlIn(block, u) {
 
 export function annotateHandled(text, ledger) {
   const entries = (ledger?.entries ?? []).filter((e) => EXCLUDING.has(e.state));
-  if (!entries.length || !text) return { text, marked: 0 };
+  if (!entries.length || !text) return { text, marked: 0, later: 0 };
   const lines = String(text).split('\n');
   const anyCodeRe = anyCodeOf(entries);
   const skip = /^(?:\s|\[|규칙|다음:|\(|…|정리:|판정은|읽는 법|$)/;
@@ -317,6 +317,7 @@ export function annotateHandled(text, ledger) {
   const TAIL = /^\s*(?:검증 상태|규칙|읽는 법)/;
   const SUMMARY_HEAD = /^- [^·]*\d[\d,]*\s*(?:곳|건)(?:\(|\s|$|:)/;
   let marked = 0;
+  let laterN = 0;   // 12-24: 그중 〔처리 이력 있음〕(처리한 뒤 새로 잡힌 줄) — 꼬리말이 이것까지 〔이미 처리〕로 셌다
   const mark = (from, to) => {
     const block = lines.slice(from, to).join('\n');
     if (block.length < 12 || block.includes('〔이미 처리') || block.includes('〔처리 이력')) return;
@@ -347,6 +348,7 @@ export function annotateHandled(text, ledger) {
     lines[from] += later ? ` 〔처리 이력 있음: ${entryLabel(hit)} · ${mmdd(hit.at)} — 그 뒤 새 항목일 수 있음(새 사실인지 확인)〕`
       : ` 〔이미 처리: ${entryLabel(hit)} · ${mmdd(hit.at)} — 단독 추천에서 뺀다(새 사실이 붙었을 때만 다시)〕`;
     marked += 1;
+    if (later) laterN += 1;
   };
   for (let i = 0; i < lines.length; i += 1) {
     if (skip.test(lines[i])) continue;
@@ -367,7 +369,7 @@ export function annotateHandled(text, ledger) {
     });
     i = j - 1;
   }
-  return { text: lines.join('\n'), marked };
+  return { text: lines.join('\n'), marked, later: laterN };
 }
 
 // 지도(알림·판정)에서 항목 id를 찾고, 없으면 옛 id(aka)로 찾는다 — 12-17 12:46 현대제철 CIT 판결(Slip Op. 26-150) 즉시 알림은 'cit:26-150'으로

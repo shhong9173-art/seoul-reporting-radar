@@ -14138,6 +14138,7 @@ test('처리 장부(11-13): 기자가 접음·보류·발제함으로 남긴 패
     '- 개시 2026-10-01 · 현대차 · 민원 점검', '   사업장: HYUNDAI MOTOR MANUFACTURING ALABAMA', '- 2026-11-24 · 한화솔루션 · EDIS 337-TA-1494 Commission Determination'].join('\n');
   const a = annotateHandled(txt, L);
   assert.equal(a.marked, 2);
+  assert.equal(a.later, 1);   // 12-24: 그중 〔처리 이력 있음〕 — 꼬리말이 두 표시를 따로 센다
   assert.match(a.text, /- 개시 2026-09-01 · 기아 · 사망·중대사고\(M\) 점검 · 진행 중 〔이미 처리: \[보류·답변 대기\] 기아 조지아 OSHA Fat\/Cat 점검\(9\/1 개시\) · 11-13 — 단독 추천에서 뺀다\(새 사실이 붙었을 때만 다시\)〕\n/);
   assert.match(a.text, /- 개시 2026-10-01 · 현대차 · 민원 점검\n/);
   assert.match(a.text, /Commission Determination 〔처리 이력 있음: \[보류·예약 중\] 한화 ITC 337-1494 재검토 · 11-13 — 그 뒤 새 항목일 수 있음\(새 사실인지 확인\)〕$/);
@@ -14379,6 +14380,7 @@ test('단독 데스크(11-13): 처리한 것·이미 보도된 것·여러 번 �
   assert.match(sec, /- 구제 23-2026-4호 · 중국산 폴리염화비닐 서스펜션 수지[^\n]* 〔이미 처리: \[보류·예약 중\] 한화솔루션 중국산 PVC 서스펜션 예비판정 · 10-26 — 단독 추천에서 뺀다\(새 사실이 붙었을 때만 다시\)〕\n   원문: https:\/\/www\.ktc\.go\.kr\/v\?867/);
   assert.equal(sec.split('\n').filter((l) => l.startsWith('- ') && l.includes('〔이미 처리:')).length, 1);
   assert.match(sec, /\n처리 장부: 〔이미 처리〕 1건은 기자가 킬·보류\(답변 대기·예약·후배에게 넘김\)·작성 중으로 남긴 건이다/);
+  assert.doesNotMatch(sec, /〔처리 이력 있음〕 \d+건/);   // 12-24: 처리 이력 줄이 없으면 그 설명은 붙이지 않는다
 
   // 처리하고 사흘 뒤 같은 사건에 새 항목(예: 무역위 진행일정 새 줄)이 잡히면 숨기지 않고 이력만 붙인다
   const later = new Date(NOW.getTime() + 3 * 86400000);
