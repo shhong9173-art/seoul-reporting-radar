@@ -1897,6 +1897,10 @@ test('page_changes: a redirected page is not a failure, moved/opened are events,
   // 12-24: 넘어간 지 얼마인지 — 첫 기록이 넘어간 상태였으면 그 전부터였을 수 있다고 적는다
   assert.match(t.text, /기아 미국 EV4 → https:\/\/www\.kia\.com\/us\/en \(10-23 확인부터 · 4일째 — 그 전부터였을 수 있음\)/);
   assert.match(t.text, /페이지 넘어감: 이 주소가 https:\/\/www\.kia\.com\/us\/en\/vehicles\(으\)로 넘어간다/);
+  // 12-24: 낱말에 맞는 감시 페이지가 없으면 '0/0 열림 · 변화 없음'이 아니라 맞는 페이지가 없다고 적는다
+  const none = await call('page_changes', { company: '없는낱말' }, opts);
+  assert.match(none.text, /^해외 공식 페이지 변경 · '없는낱말'에 맞는 감시 페이지 없음\(감시 2곳/);
+  assert.doesNotMatch(none.text, /0\/0 열림|문구 변화 없음/);
   assert.match(t.text, /주의: 이 주소는 https:\/\/www\.kia\.com\/us\/en\(으\)로 넘어가 있어/);
   const r = await call('radar_today', { include_minor: true }, opts);
   const a = r.text.split('[A · ')[1].split('[B · ')[0];
@@ -8947,6 +8951,10 @@ test('해외 법인 경영진(leadership-watch, 12-19): 같은 대표급 자리 
   const p = (await call('page_changes', { section: 'leadership' }, opts)).text;
   assert.match(p, /- [^\n]+ · A · DL케미칼 · 교체로 보임\(같은 자리 새 이름·빠진 이름\) · 대표급\n/);
   assert.match(p, /- [^\n]+ · C · DL케미칼 · 빠진 이름\(교체 줄에 묶음\) · 대표급\n/);
+  // 12-24: 낱말에 맞는 감시 페이지가 없으면 '페이지 0/0 읽힘 · 변화 없음' 대신
+  const none = (await call('page_changes', { section: 'leadership', company: '없는낱말' }, opts)).text;
+  assert.match(none, /\[해외 법인 경영진\(인사\)\] '없는낱말'에 맞는 감시 페이지 없음\(감시 \d+곳/);
+  assert.doesNotMatch(none, /0\/0 읽힘|변화 없음\(읽히지/);
 });
 
 test('해외 법인 경영진(leadership-watch, 12-17): 등기 호출 제한(429) 대기는 실패가 아니라 대기 · 직전 결과를 둔 등기는 조회 시각과 함께', async () => {

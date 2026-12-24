@@ -282,6 +282,8 @@ async function leadershipSection(ctx, q, days, limit, showCurrent) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url, ...(p.press ?? []), ...Object.keys(p.people ?? {})));
   const events = (doc.events ?? []).filter((e) => !(new Date(e.detectedAt).toISOString() < from) && matches(q, e.company, e.label, e.name, e.title, ...(e.press ?? [])));
+  // 12-24 운영: page_changes(company='EV4')가 경영진 구역에 '페이지 0/0 읽힘 · 변화 없음'을 적었다 — 낱말에 맞는 감시 페이지가 없다는 것이지 확인한 결과가 아니다
+  if (q && !pages.length && !events.length) return [`\n[해외 법인 경영진(인사)] '${q}'에 맞는 감시 페이지 없음(감시 ${(doc.pages ?? []).length}곳 — 이 낱말로 보는 페이지가 없어 변화 여부를 말할 수 없음)`];
   const ok = pages.filter((p) => p.status === 'ok');
   // 12-12: 저장된 결과 뒤 GitHub 실행 실패를 구역 머리에(radar_today에만 실패 줄이 있었다)
   const runNote = await runFailNote(ctx, 'leadership-watch.yml', doc.generatedAt);
@@ -354,6 +356,10 @@ export async function pageChanges(ctx, args) {
   const from = new Date(ctx.now.getTime() - days * 86400000).toISOString();
   const events = (doc.events ?? []).filter((e) => new Date(e.detectedAt).toISOString() >= from && matches(q, e.company, e.label, e.url));
   const pages = (doc.pages ?? []).filter((p) => matches(q, p.company, p.label, p.url));
+  // 12-24: 낱말에 맞는 감시 페이지가 없으면 '페이지 0/0 열림 · 변화 없음' 대신 그렇게 적는다(경영진 구역과 같은 까닭)
+  if (q && !pages.length && !events.length) {
+    return textResult([`해외 공식 페이지 변경 · '${q}'에 맞는 감시 페이지 없음(감시 ${(doc.pages ?? []).length}곳 — 이 낱말로 보는 페이지가 없어 변화 여부를 말할 수 없음) · 확인 ${String(doc.generatedAt).slice(0, 16)}`, ...lead].join('\n'));
+  }
   const failed = pages.filter((p) => p.status === 'failed');
   const moved = pages.filter((p) => p.status === 'redirected');
   const out = [`해외 공식 페이지 변경 · 최근 ${days}일 ${events.length}건 · 페이지 ${pages.length - failed.length}/${pages.length} 열림 · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`];
