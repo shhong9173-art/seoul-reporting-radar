@@ -577,6 +577,27 @@ class Local(unittest.TestCase):
         stats = w.read_details(items, lambda url, headers=None, timeout=None: Resp(page_), lambda s: None)
         self.assertEqual((items[0]["tier"], items[0]["listTier"], stats["read"]), ("A", "B", 1))
 
+    def test_gas_station_work_is_not_a_12_24(self):
+        # 12-24 운영: 울주군 「건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]」가 A — 상세 본문은 구영주유소 해체공사
+        title = "건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]"
+        self.assertEqual(w.classify(title), ("A", ["GS칼텍스"]))
+        page_ = (f"<dd>{title}</dd><div>우리 군 범서읍 구영리 409-1번지 상 건축물(GS칼텍스주식회사 구영주유소) 해체공사에 대하여 "
+                 "안전점검 수행기관을 지정하고자 다음과 같이 모집 공고합니다.</div>")
+        items = [{"url": "http://x/69125", "title": title, "tier": "A", "companies": ["GS칼텍스"], "company": "GS칼텍스"}]
+        w.read_details(items, lambda url, headers=None, timeout=None: Resp(page_), lambda s: None)
+        self.assertEqual((items[0]["tier"], items[0]["listTier"], items[0]["retail"]), ("B", "A", True))
+        # 저장된 A(상세는 읽었고 본문엔 주유소가 없고 첨부 사업명에만 있는 경우)도 다음 실행에 B
+        stored = {"tier": "A", "title": title, "detail": {"title": title, "body": "해체공사 안전점검"},
+                  "attachments": [{"name": "공고문.hwpx", "facts": {"사업명": "GS칼텍스주식회사 구영주유소 해체공사"}}]}
+        w.demote_retail(stored)
+        self.assertEqual(stored["tier"], "B")
+        # 공장 공사는 그대로 A
+        plant = {"tier": "A", "title": "건설공사 안전점검 수행기관 지정 공고[온산 고려아연(주), #2ASU O...",
+                 "detail": {"title": "x", "body": "울주군 온산읍 원산리 892번지 일원 토건공사"}, "attachments": []}
+        w.demote_retail(plant)
+        self.assertEqual(plant["tier"], "A")
+        self.assertNotIn("retail", plant)
+
     def test_parse_cells(self):
         self.assertEqual(w.parse_cells("1", ["", " 10 ", "울산 남구 공고", "건축과", "2026-10-30", "3"])["title"], "울산 남구 공고")
         self.assertIsNone(w.parse_cells("1", ["", "  "]))

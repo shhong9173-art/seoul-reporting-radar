@@ -216,6 +216,7 @@ RULES = [
     "출입처 이름 + 사업 낱말 = A, 출입처 이름만 = B, 출입처 이름 없이 제철소·제련소·산업단지 계획·발전사업 = C"
     "(이름 없는 소규모 발전사업 양도·양수 인가·공시송달·용역 입찰은 버림).",
     "건설공사 안전점검 수행기관 지정 공고는 공사가 정해졌다는 뜻이지 착공·완공이 아니다.",
+    "주유소 공사·해체 공고(상세 본문·첨부 사업명 기준)는 출입처 이름이 있어도 B — 공장·설비 변화가 아니다.",
     "첫 실행은 기준선. 시간 초과·실패한 시·군은 0건이 아니라 미확인.",
 ]
 
@@ -568,6 +569,25 @@ def retier(x, full_title):
         x["company"] = x["companies"][0] if x["companies"] else None
 
 
+# 12-24 운영: 울주군 「건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]」가 '안전점검' 낱말로 A(단독 후보)에 떴는데
+# 상세 본문·첨부 사업명은 「GS칼텍스주식회사 구영주유소 해체공사」(지상 1~2층 300㎡ 안팎)였다 — 정유사 주유소 공사는 공장·설비 변화가 아니다.
+RETAIL_SITE = re.compile(r"주유소")
+
+
+def retail_site(x):
+    """제목·상세 본문·첨부 사업명에 주유소가 있으면 True."""
+    d = x.get("detail") if isinstance(x.get("detail"), dict) else {}
+    names = [str((a.get("facts") or {}).get("사업명") or "") for a in x.get("attachments") or [] if isinstance(a, dict)]
+    return bool(RETAIL_SITE.search(" ".join([str(x.get("title") or ""), str(d.get("title") or ""), str(d.get("body") or ""), *names])))
+
+
+def demote_retail(x):
+    """출입처 이름 + 사업 낱말(A)이라도 주유소 공사면 이름만(B)으로 — 목록 등급은 listTier로 남긴다."""
+    if x.get("tier") == "A" and retail_site(x):
+        x.setdefault("listTier", "A")
+        x["tier"], x["retail"] = "B", True
+
+
 def read_details(items, get, sleep, budget=DETAIL_MAX):
     """새 A·B 공고의 상세 페이지를 읽어 전체 제목으로 다시 매긴다. 실패는 detailError로 남긴다(제목만 확인한 상태 그대로)."""
     read = failed = 0
@@ -588,6 +608,7 @@ def read_details(items, get, sleep, budget=DETAIL_MAX):
         x["attachments"] = read_attachments(x, x["url"], get, sleep) or []  # 빈 목록 = 읽을 첨부 없음(다시 시도 안 함)
         d.pop("links", None)
         retier(x, d["title"])
+        demote_retail(x)
         sleep(1.0)
     return {"read": read, "failed": failed, "skipped": max(0, len(items) - budget)}
 
@@ -742,6 +763,7 @@ def run(*, now, previous=None, post=None, sleep=time.sleep, cities=CITIES, brows
         if isinstance(det, dict) and isinstance(det.get("body"), str) and det["body"]:
             cut = det["body"].endswith("…")
             det["body"] = body_text([det["body"][:-1] if cut else det["body"]]) + ("…" if cut else "")
+        demote_retail(x)  # 저장된 A·기자 컴퓨터가 상세까지 읽어 온 A도 지금 규칙으로(12-24 울주 GS칼텍스 구영주유소 해체)
         if iid in old and x is old[iid]:
             x["isNew"] = False
             # 저장된 참고(C) 중 지금 규칙으로 버릴 일상 행정은 지우지 않고 표시만(화면에서 뺌)

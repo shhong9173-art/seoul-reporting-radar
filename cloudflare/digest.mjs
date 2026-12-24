@@ -2406,8 +2406,10 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     const outline = attachmentOutline(x, ['공사기간', '착공일', '발주자/시공자', '시공자', '규모', '공사비']);
     const body = outline ? ` · 첨부 개요: ${outline}` : d?.body ? ` · 본문: ${String(d.body).slice(0, 140)}${String(d.body).length > 140 ? '…' : ''}` : '';
     const scope = outline ? '제목·본문·첨부 개요 자동 추출(첨부 원문·회사 확인)' : d ? '제목·본문 앞부분 확인(첨부 원문·규모는 지자체·회사 확인)' : '제목만 확인(첨부 원문·규모는 지자체·회사 확인)';
+    // 12-24: 수집기가 주유소 공사(울주 GS칼텍스 구영주유소 해체)를 A에서 B로 내렸으면 까닭을 붙인다
+    const retail = x.retail ? ' · 주유소 공사라 B(공장·설비 변화 아님)' : '';
     push(x.tier ?? 'C', W['kr-local'], { kind: '지자체 고시·공고', id: x.id, date: x.date ?? String(x.firstSeen).slice(0, 10), company: x.company ?? x.city,
-      fact: `${head} 「${title}」 · ${x.dept ?? '담당 부서 미기재'} · 등록 ${x.date ?? '?'}${body} — ${scope}`,
+      fact: `${head} 「${title}」 · ${x.dept ?? '담당 부서 미기재'} · 등록 ${x.date ?? '?'}${body}${retail} — ${scope}`,
       url: x.url, check: x.tier === 'C' || !x.company ? undefined
         : localHint(x.company, x.city, title) });
   }
