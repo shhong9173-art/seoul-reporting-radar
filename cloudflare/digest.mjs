@@ -902,6 +902,9 @@ export function siteMust(text) {
     out.push(siteCity(name));
     for (const p of plantTokens(name)) out.push(p.replace(/(?:공장|제철소|제련소|단지)$/, ''));
     for (const m of name.matchAll(/([가-힣]{2})\s*(?:기술)?연구소/g)) out.push(m[1]);
+    // 12-24: 「고려아연 8공장 압연 양극판 Comp Room 토건공사 외」처럼 공장 이름이 번호뿐이면 plantTokens(한글 이름만)에서 낱말이 안 나온다
+    // — 질의 "고려아연 착공"이 12-07 「고려아연 美제련소, 내년 착공 준비」를 맞춰 '관련 보도 있음'. 번호 공장은 '8공장' 통째로
+    for (const m of name.matchAll(/(?:^|[^가-힣0-9])(\d{1,2})\s*공장/g)) out.push(`${m[1]}공장`);
   }
   return [...new Set(out.filter((w) => w && w.length >= 2))];
 }
@@ -913,7 +916,8 @@ export function workforceHint(e) {
   // 공사 낱말은 한 묶음(착공)으로 — 제목에 공사 낱말이 있어야 관련 보도. 맨 '공사'는 공사비·한국전력공사에도 걸려 묶음에서 뺀다
   // 12-23 22:00 대조(#2472 뒤): 질의 "현대차 착공"이 「현대차 새만금 10조 투자 본격화… AI데이터센터 내년 3월 착공」을 맞췄다 — 회사·착공이
   // 제목에 있어도 다른 현장이다. 현장 이름의 시·군·사업장(화성·남양·울산·카파엔진)을 필수 낱말로: 기사에 없으면 약한 근거
-  if (/공사 현장/.test(e.kind)) return hint(e.company, ['착공'], [], siteMust(e.text));
+  // 12-24: 공장 앞 두 글자(siteCity)가 회사 이름 끝일 수 있다 — 「고려아연 8공장 …」에서 '아연'이 필수 낱말이 돼 회사 이름만 맞으면 통과했다
+  if (/공사 현장/.test(e.kind)) return hint(e.company, ['착공'], [], siteMust(e.text).filter((w) => !String(e.company ?? '').includes(w)));
   if (/새 자사/.test(e.kind)) return hint(e.company, ['공장', '신설']);
   if (/탈퇴|빠짐/.test(e.kind)) return hint(e.company, ['공장', '폐쇄']);
   const m = /가입자 ([\d,]+)→([\d,]+)명/.exec(String(e.text ?? ''));
