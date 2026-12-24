@@ -3863,7 +3863,9 @@ async function krOfficialBody(ctx, args, squeezed = 0, raw = false) {
   const failed = checks.filter((c) => c.status !== 'ok');
   // 12-12: 공장등록·관보 머리도 저장된 결과 뒤 GitHub 실행 실패를 알린다(radar_today에만 실패 줄이 있었다)
   const runNote = await runFailNote(ctx, 'kr-official.yml', doc.generatedAt);
-  const out = [`국내 공식 원천(공장등록·관보 입법예고) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
+  // 12-24 화면: section=law도 머리가 '국내 공식 원천(공장등록·관보 입법예고)'였다 — 고른 구역 이름을 적는다
+  const headName = { factory: '공장등록', gazette: '관보 입법예고', law: '법제처 확정 발령' }[section] ?? '공장등록·관보 입법예고·법제처 확정 발령';
+  const out = [`국내 공식 원천(${headName}) · 확인 ${String(doc.generatedAt).slice(0, 16)}${ageNote(ctx, doc.generatedAt)}`,
     ...(runNote ? [runNote] : []),
     `질의 ${checks.length - failed.length}/${checks.length} 정상${failed.length ? ` · 미확인(0건 아님): ${failed.slice(0, 6).map((c) => `${c.source}(${c.error})`).join(', ')}` : ''}`,
     ...(doc.rules ?? []).map((r) => `규칙: ${r}`),

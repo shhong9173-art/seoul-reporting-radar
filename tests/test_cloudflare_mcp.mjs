@@ -1969,6 +1969,7 @@ test('kr_official(12-20): 기본 조회가 2만 자를 넘으면 구역마다 �
     events: [], factories: [], gazette, eia: [], lawRules: { checkedAt: '2026-12-20T12:44:00+09:00', baselineSince: '2026-10-31', items } });
   const opts = { path: `/mcp/${TOKEN}`, env, now: new Date('2026-12-20T05:00:00Z') };
   const t = (await call('kr_official', {}, opts)).text;
+  assert.match(t, /국내 공식 원천\(공장등록·관보 입법예고·법제처 확정 발령\) · 확인 /);
   assert.doesNotMatch(t, /응답 예산 2만 자 초과로 잘림/);
   // 12-20 저녁부터는 긴 줄을 먼저 줄이고, 그래도 넘칠 때만 건수를 줄인다
   assert.match(t, /〔합친 화면이라 긴 줄은 220자까지|〔응답 예산\(2만 자\)을 넘어 구역마다 (10|5|3|2|1)건씩만 실음/);
@@ -12514,7 +12515,7 @@ test('공장등록·관보 머리와 NBIM 의결권 칸(12-12): 저장된 결과
     run(4, 'nbim-votes.yml', '2026-12-11T09:20:00Z', 'success'), run(5, 'nbim-votes.yml', '2026-12-12T09:20:00Z', 'failure')];
   await runSchedule(opts.env, new Date('2026-12-12T12:00:00Z'), { fetch: async (url) => (url.includes('/actions/runs?') ? Response.json({ workflow_runs: list }) : new Response(null, { status: 204 })) });
   const [off, sig] = await texts();
-  assert.match(off, /^국내 공식 원천\(공장등록·관보 입법예고\) · 확인 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 17:10 KST\) — 아래는 12-12 08:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
+  assert.match(off, /^국내 공식 원천\(공장등록·관보 입법예고·법제처 확정 발령\) · 확인 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 2회 연속 실패\(마지막 12-12 17:10 KST\) — 아래는 12-12 08:10 결과, 그 뒤 새 항목은 미확인\(0건 아님\)\n질의 1\/1 정상/);
   assert.match(sig, /\n\[노르웨이 국부펀드\(NBIM\) 의결권 [^\n]*\n⚠ 이 결과 뒤 GitHub 실행 1회 연속 실패\(마지막 12-12 18:20 KST\) — 아래는 12-11 18:20 결과/);
 });
 
@@ -12552,6 +12553,7 @@ test('kr_official law: 법제처 confirmed rules — B new rules in radar_today,
           url: 'https://www.law.go.kr/LSW/expcInfoP.do?expcSeq=330001' })] } };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-official', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const t = await call('kr_official', { section: 'law' }, opts);
+  assert.match(t.text, /^국내 공식 원천\(법제처 확정 발령\) · 확인 /);   // 12-24: 머리가 '공장등록·관보 입법예고'였다
   assert.match(t.text, /\[법제처 확정 발령 · 출입 업종 행정규칙\(고시·훈령·예규\)·법령·법령해석례 · 확인 [^\]]*\] B 2건 · C 1건 숨김\(show_all=true\)/);
   assert.match(t.text, new RegExp(`- \\[신규\\] B · 발령 ${today} · 행정규칙\\(고시\\) 일부개정 · 산업통상부 · 전력·에너지\\n   잡힌 사실: 전기설비기술기준 \\(발령번호 2026-301\\) 외 같은 번호 1건`));
   assert.doesNotMatch(t.text, /전기설비기술기준\(별표\)/);
