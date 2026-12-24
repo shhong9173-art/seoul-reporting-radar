@@ -12667,6 +12667,9 @@ test('press-check hints: place words narrow the search but are marked, workforce
   assert.deepEqual(workforceHint({ company: '현대차', kind: '새 공사 현장', text: '「현대자동차 남양연구소 C지구 인증내구2동 신축공사」 · 경기도 화성시 만세구 · 첫 현장' }).must, ['화성', '남양']);
   assert.deepEqual(workforceHint({ company: '현대차', kind: '새 공사 현장 묶음', text: '현대차 이름이 든 새 공사 1건: 「HEC: 울산 현대자동차 카파엔진공장 개축공사」(첫 현장 적용 2025-07-01)' }).must, ['울산', '카파엔진']);
   assert.ok(siteMust('「금호타이어함평공장정련동외철근콘크리트공사」').includes('함평'));
+  // 12-24: 번호뿐인 공장 이름(8공장)도 필수 낱말 — 「고려아연 美제련소, 내년 착공 준비」는 이 현장 기사가 아니다
+  assert.deepEqual(workforceHint({ company: '고려아연', kind: '새 공사 현장 묶음', text: '고려아연 이름이 든 새 공사 1건(2026-11 자료): 「고려아연 8공장 압연 양극판 Comp Room 토건공사 외」(상세 못 읽음, 적용일·가입자 수 미확인)' }).must, ['8공장']);
+  assert.ok(!siteMust('「현대제철 2026년 1공사 3구역 정비」').includes('3공장'));
   assert.equal(workforceHint({ company: '현대차', kind: '새 공사 현장', text: '…' }).must, undefined);   // 현장 낱말이 없으면 예전대로
   assert.deepEqual(wf('사업장 탈퇴', '…'), ['공장', '폐쇄']);
 });
