@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-24T07:50:14+09:00",
+  "generatedAt": "2026-12-24T12:54:45+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-24T02:16:31+09:00",
+      "generatedAt": "2026-12-24T08:11:10+09:00",
       "rows": 5,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -16,7 +16,7 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-24T07:45:31+09:00",
+      "generatedAt": "2026-12-24T12:53:44+09:00",
       "rows": 49,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -24,36 +24,36 @@
     },
     "investment": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-23T12:45:05+09:00",
+      "generatedAt": "2026-12-24T12:48:21+09:00",
       "rows": 1,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "metrics": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-23T23:49:05+09:00",
+      "generatedAt": "2026-12-24T12:48:21+09:00",
       "rows": 42,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "contracts": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-23T08:13:53+09:00",
-      "rows": 7,
+      "generatedAt": "2026-12-24T11:59:24+09:00",
+      "rows": 9,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "recentLedger": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-23T08:13:31+09:00",
-      "rows": 7,
+      "generatedAt": "2026-12-24T11:58:54+09:00",
+      "rows": 9,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     },
     "correctionHistory": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-23T08:13:54+09:00",
-      "rows": 3,
+      "generatedAt": "2026-12-24T11:59:25+09:00",
+      "rows": 5,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
     }
@@ -63,9 +63,9 @@
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
-    "issuer_only_correction_unverified_original": 3,
-    "older_public_contract_reference": 4,
-    "unlinked_correction_text_followup": 2
+    "issuer_only_correction_unverified_original": 5,
+    "older_public_contract_reference": 3,
+    "unlinked_correction_text_followup": 3
   },
   "sourceDateWindow": {
     "recentFrom": "2026-12-22",
@@ -74,15 +74,15 @@
   "checkedOfficialRecentCandidates": 5,
   "recentOfficialTitleOnlyCount": 0,
   "todayOnlyCount": 5,
-  "historicalResearchCount": 54,
-  "unlinkedHistoryTextMatchCount": 2,
+  "historicalResearchCount": 56,
+  "unlinkedHistoryTextMatchCount": 3,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 59,
+  "totalRows": 61,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
     "unverified_correction": 0,
-    "same_receipt_merged": 1
+    "same_receipt_merged": 2
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
@@ -1349,6 +1349,54 @@
       ]
     },
     {
+      "id": "issuer_only_correction_unverified_original:DART:20261223800475",
+      "tier": "issuer_only_correction_unverified_original",
+      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
+      "company": "엘에스일렉트릭",
+      "title": "엘에스일렉트릭 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-12-23",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 계약금액(원). 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "최초 원공시 번호·정정 이력의 같은 계약 여부",
+        "원공시/직전 정정문의 계약조건 전후 실제 비교",
+        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "issuer_only_correction_unverified_original:DART:20261223800550",
+      "tier": "issuer_only_correction_unverified_original",
+      "tierLabel": "정정문 자체 기재변경·원공시 미대조",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · [기재정정]단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-12-23",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "정정 공시의 발행사 기재 변경란 참고 5. 계약기간 종료일. 최초 원공시 미대조. 동일 계약·실제 계약 조건의 변화는 확정되지 않음.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800550"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "최초 원공시 번호·정정 이력의 같은 계약 여부",
+        "원공시/직전 정정문의 계약조건 전후 실제 비교",
+        "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
       "id": "issuer_only_correction_unverified_original:DART:20261222800781",
       "tier": "issuer_only_correction_unverified_original",
       "tierLabel": "정정문 자체 기재변경·원공시 미대조",
@@ -1493,16 +1541,17 @@
       ]
     },
     {
-      "id": "older_public_contract_reference:DART:20261211800947",
-      "tier": "older_public_contract_reference",
-      "tierLabel": "이전 공식 계약 공시 참고자료",
-      "company": "동국제강",
-      "title": "동국제강 · 생산중단",
-      "officialDocumentDate": "2026-12-11",
+      "id": "unlinked_correction_text_followup:20261223800475:20250708800087:contract_amount",
+      "tier": "unlinked_correction_text_followup",
+      "tierLabel": "과거·현재 정정문 기재값 일치 · 계약 동일성 미확인",
+      "company": "엘에스일렉트릭",
+      "title": "엘에스일렉트릭 · 정정공시 contract_amount 원공시 연결 확인",
+      "officialDocumentDate": "2026-12-23",
       "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "이미 접수된 공식 계약 공시. 상세 상대방·계약금액·현지 출하·기업 영향과 기존 보도는 별도 확인.",
+      "evidenceSummary": "과거 후보 20250708800087의 공시 기재값 138,190,662,343과 이번 정정공시가 밝힌 '정정 전' 값 138,190,662,343의 문자 일치. 이번 정정 후 기재값 115,592,674,853. 단, 동일 계약 및 실제 계약 변경은 증명되지 않음.",
       "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947"
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800475",
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250708800087"
       ],
       "pressFulltextReviewed": false,
       "sameAngleCoverageVerified": false,
@@ -1511,10 +1560,20 @@
       "exclusiveConfirmed": false,
       "approvedForPitch": false,
       "nextChecks": [
-        "원 공시 계약 상대방·계약금액·기간 확인",
-        "기존 언론 기사와 같은 계약인지 기사 전문 검증",
-        "해당 기업의 공개 사업부 자료 중 실제 실적 반영 확인"
-      ]
+        "정정문에 명시된 원공시 접수번호와 해당 계약의 발행사 고유번호를 확인",
+        "과거·현재 정정 공시의 계약 상대방·계약명·원공시 계보를 직접 대조",
+        "해당 변경이 이미 보도됐는지 해당 기사 전문 확인",
+        "확정된 변경 조건·일자만 기업에 공개 확인 요청"
+      ],
+      "contractLinkVerified": false,
+      "textMatchIsNotContractContinuity": true,
+      "priorOfficialReceipt": "20250708800087",
+      "latestCorrectionReceipt": "20261223800475",
+      "matchField": "contract_amount",
+      "sourceProvenance": "three_matching_dart_snapshot_timestamps_unlinked",
+      "newsArticleFulltextVerified": false,
+      "historicalNotNewIncident": true,
+      "editorialSection": "unlinked_deep_check_not_today_news"
     },
     {
       "id": "unlinked_correction_text_followup:20261221800125:20251211800280:contract_end",
