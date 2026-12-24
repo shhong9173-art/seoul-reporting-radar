@@ -245,6 +245,16 @@ def mark_possible_parent_subsidiary_cessation_overlap(records):
     return sorted(pairs,key=lambda x:(x["filingDate"],x["parentReceiptNo"]),reverse=True)
 
 
+def stale_issuer_note(old):
+    """정정 표를 읽었지만 정정 설명(issuerNote)을 찾기 전 판에 읽은 기록. 12-24 radar_clues: LS 20261223800514(자회사 LS일렉트릭
+    계약금액 정정)는 12-23 17:43에 읽혀 캐시돼, 같은 원문 정정 표 아래 「…공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다」가
+    메모에 끝내 붙지 않았다(같은 정정의 엘에스일렉트릭 줄에는 붙음). 표시 없는 기록은 한 번만 다시 읽는다(실행마다 상세 상한 안에서)."""
+    issuer=old.get("issuerCorrectionTable")
+    return (bool(old.get("isCorrection")) and isinstance(issuer,dict)
+            and issuer.get("status")=="issuer_table_material_changes_for_review"
+            and not issuer.get("noteRead"))
+
+
 def collect(codes,key,*,now=None,previous=None,query=fetch_official_list,
             detail=document_evidence,valueup_detail=valueup_document_evidence,
             cancellation_detail=cancellation_document_evidence,
@@ -328,7 +338,8 @@ def collect(codes,key,*,now=None,previous=None,query=fetch_official_list,
             and old.get("sourceError") is not True
             and old.get("company")==row["company"]
             and old.get("corpCode")==row["corpCode"]
-            and old.get("sourceUrl")==row["sourceUrl"]):
+            and old.get("sourceUrl")==row["sourceUrl"]
+            and not stale_issuer_note(old)):
             # Never perpetually cache a failed source read or a now-mismatched
             # issuer/receipt identity. Previously unread rows will be
             # processed on the next scheduled run until the backlog drains.

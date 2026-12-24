@@ -293,6 +293,35 @@ class BeatCoverageTests(unittest.TestCase):
         self.assertEqual(second["detailsAttempted"],1)
         self.assertFalse(second["records"][0]["sourceError"])
 
+    def test_cached_correction_read_before_issuer_note_is_read_once_more_12_24(self):
+        # 12-24 radar_clues: LS 20261223800514 정정 기록이 정정 설명을 찾기 전 판으로 캐시돼 설명이 끝내 안 붙었다
+        code="00164742"
+        record=item("현대자동차",code,"20261015800231",
+                    "[기재정정]단일판매ㆍ공급계약체결")
+        def records(key,name,corp,start,end):
+            return {"records":[record] if name=="현대자동차" else [],
+                    "complete":True,"pagesRead":1,"totalOfficialFilings":1}
+        calls=[]
+        def details(row,key):
+            calls.append(row["receiptNo"])
+            table={"status":"issuer_table_material_changes_for_review",
+                   "changes":[{"fieldLabel":"계약금액(원)","before":"1","after":"2"}]}
+            if len(calls)>1:
+                table={**table,"noteRead":True,"issuerNote":"공급물량 축소에 따른 감액은 아닙니다"}
+            return {**row,"status":"original_not_verified","sourceError":False,
+                    "issuerCorrectionTable":table}
+        prev=m.collect(sparse_codes(),"key",now=NOW,query=records,detail=details,limit=1)
+        second=m.collect(sparse_codes(),"key",now=NOW+timedelta(hours=1),
+                         query=records,detail=details,previous=prev,limit=1)
+        third=m.collect(sparse_codes(),"key",now=NOW+timedelta(hours=2),
+                        query=records,detail=details,previous=second,limit=1)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(second["detailsAttempted"],1)
+        self.assertEqual(third["detailsAttempted"],0)
+        self.assertEqual(third["records"][0]["issuerCorrectionTable"]["issuerNote"],
+                         "공급물량 축소에 따른 감액은 아닙니다")
+        self.assertEqual(m.change_review(second,prev,now=NOW+timedelta(hours=1))["observedSignals"],0)
+
     def test_public_filed_issuer_terms_are_visible_but_affiliate_not_independent_award(self):
         proof=lambda label:{"basis":"same_official_table_row",
                             "sourceLabel":label,

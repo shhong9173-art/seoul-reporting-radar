@@ -264,7 +264,9 @@ def issuer_table_evidence(documents, source_url):
         "conflictingFieldCount":len(conflicted),
         "skippedRows":skipped,
         "independentOriginalDocumentCompared":False,
-        "sourceUrl":source_url
+        "sourceUrl":source_url,
+        # 12-24: 정정 설명(issuerNote)을 찾아본 판 — 이 표시가 없는 옛 기록은 DART 원장(dart_beat_monitor)이 한 번 다시 읽는다
+        "noteRead":True
     }
     if note:
         out["issuerNote"]=note
