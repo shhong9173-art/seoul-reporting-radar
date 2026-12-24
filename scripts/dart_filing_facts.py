@@ -822,14 +822,19 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
         if rcept not in got:
             got[rcept] = fetch_documents(api_key, rcept)
         return got[rcept]
+    # 12-24: 앞 후보의 직전 공시 비교(후보당 최대 MAX_PREV_DOCS건)가 예산을 먼저 써서 뒤 후보는 원문 요점조차 못 읽었다
+    # (12-24 09:23 심사: OCI홀딩스 금전대여 12-23 '원문 조회 예산 초과 — 미확인'). 원문 요점을 먼저 모두 읽고(부르는 쪽 순서 그대로 —
+    # scoop_screen은 소송·원문 제목이 필요한 후보를 앞에 둔다), 직전 비교는 남은 예산으로 한다 — 요점이 비교보다 먼저다.
+    dart = []
     for c in cands:
         m = re.search(r"rcpNo=(\d{14})", str(c.get("url") or ""))
-        if not m or c.get("kind") != "단서":
-            continue
+        if m and c.get("kind") == "단서":
+            dart.append((m.group(1), c))
+    pending = []
+    for rcept, c in dart:
         # report: 제목이 공시 이름이 아닌 후보(레이더 기사 틀 — scoop_screen.SCOUT_CONTRACT)가 알려 준 공시 종류
         report = str(c.get("report") or str(c.get("title") or "").split(" · ", 1)[-1])
         kind = filing_type(report)
-        rcept = m.group(1)
         if not kind:
             # 요점 표를 모르는 종류라도 정정 공시면 원문 정정 표만 읽는다(무엇이 바뀌었는지가 먼저 — 10-31 LS전선 교환사채 정정)
             if "정정" in report:
@@ -851,7 +856,8 @@ def enrich(cands, api_key, corp_codes, *, fetch_documents, get, budget=40):
             info["correction"] = f["correction"]
             info["correctionLine"] = correction_line(f["correction"], kind)
             info["correctionShort"] = correction_short(f["correction"])
-        cur = f.get("raw") or {}
+        pending.append((c, info, kind, rcept, f.get("raw") or {}))
+    for c, info, kind, rcept, cur in pending:
         corp = corp_code_of(c.get("company"), corp_codes)
         prev_docs, listed, err = [], 0, None
         if kind not in NO_PREVIOUS and corp:
