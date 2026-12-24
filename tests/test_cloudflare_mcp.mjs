@@ -7482,6 +7482,21 @@ test('scoop_desk 12-24: 인도 거래소 공시(nse:)의 날짜 전 기사는 �
   assert.doesNotMatch(fresh, /임원 명단·정기보고서류/);
 });
 
+test('scoop_desk 12-24: 사건 낱말 없는 대조 힌트(인도 공시 Additional details)는 \'아직 대조 전\' 대신 \'안 함\'', async () => {
+  const env = PRIVATE().env;
+  const now = new Date(NOW.getTime() - 3600000).toISOString();
+  const id = 'nse:HMILNSE_22122026165548_Addtionaldetails.pdf';
+  const doc = { schema: 'india_filings/v1', generatedAt: now, status: 'complete', span: { oldest: now, newest: now },
+    checks: [{ source: 'NSE 공시 RSS', status: 'ok', returned: 1 }], filings: [], rules: ['NSE 공시 RSS에서 현대차 인도법인 공시만.'],
+    events: [{ id, tier: 'B', kind: '인도 법인 공시', company: '현대차(인도 법인)', detectedAt: now, url: 'https://nsearchives.nseindia.in/corporate/HMILNSE_22122026165548_Addtionaldetails.pdf',
+      subject: 'Updates', text: 'Hyundai Motor India Limited NSE 공시 · Updates · 첨부 첫머리 「Additional details」' }] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/india-filings', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
+  const fresh = (await call('scoop_desk', {}, { path: `/mcp/${TOKEN}`, env })).text.split('[1. 새 후보')[1].split('\n[')[0];
+  assert.match(fresh, /Additional details/);
+  assert.match(fresh, /보도 대조\(자동\): 안 함 — 대조 낱말이 회사·지명·흔한 말뿐이라/);
+  assert.doesNotMatch(fresh, /아직 대조 전/);
+});
+
 test('us_recalls(12-19): 제조사가 둘 이상이면 잡힌 사실에 차종을 제조사별로, 없으면 예전대로', async () => {
   const opts = PRIVATE();
   const env = opts.env;
