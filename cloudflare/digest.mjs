@@ -1857,19 +1857,6 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       fact: `미국 리콜 ${x.campaign} 접수 ${x.received} · ${x.modelsByMake ?? x.models} · ${x.component} · 대상 ${Number(x.affected ?? 0).toLocaleString('en-US')}대${x.parkOutside ? ' · 실외 주차 권고' : ''} — ${roles}${x.supplierBox ? ` · 원보고서 공급사 칸: ${supplierBoxText(x.supplierBox).slice(0, 80)}` : ''}`,
       url: x.url, check: tier === 'C' ? undefined : usRecallHint(x, why) });
   }
-  // NHTSA defect investigations (ODI) on beat cars or naming a Korean supplier: opened on 현대·기아·한국GM 차종 A, closed B.
-  const invBase = baselineOf(ur?.investigations ?? []);
-  for (const x of ur?.investigations ?? []) {
-    if (!fresh(x, invBase, x.closed ? 'closed' : 'opened') && !(x.changedAt && recent(x.changedAt))) continue;
-    const who = [...new Set((x.why ?? []).map((w) => w.name))].join('·');
-    push(x.tier ?? 'B', W['us-recalls'], { kind: `NHTSA 결함조사 ${x.kind}`, id: x.id, date: x.closed ?? x.opened, company: who,
-      fact: `미국 NHTSA ${x.type} ${x.action} ${x.kind} · ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`
-        + `${x.minorShare ? ` · 현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄(다른 제조사 조사에 함께 적힘)` : ''} — 조사 개시는 결함 확정 아님`,
-      // 12-22: '미국'은 지명으로(질의만 좁히고 본문 필수 낱말로) — 사건 낱말로 두면 제목에 회사, 본문에 '미국'·'조사'(관세 조사 등)만 있는
-      // 기사도 결함조사 보도가 된다(영국 신차 등록·홍콩 BAIC 공시에서 같은 식으로 잘못 붙음)
-      url: x.url, check: x.tier === 'C' ? undefined : hint((x.why ?? [])[0]?.name, ['미국', '조사'], ['미국'], ['미국']) });
-  }
-
   // 결함 신고 급증 보도 대조는 부품 낱말로(11-23: 기아 텔루라이드 '와이퍼·시야' 신고 9건 급증이 「원고 측 "엔진오일 누출 결함…"」 기사로 '관련 보도 있음'이 됐다 —
   // 차명+'리콜'(결함)로만 찾으면 같은 차종의 다른 결함 기사가 붙는다). 첫 부품의 NHTSA 분류를 기사 낱말로, 모르는 분류면 예전대로 '리콜'
   const COMPLAINT_WORD = [[/WIPER/, '와이퍼'], [/VISIBILITY/, '시야'], [/AIR ?BAG/, '에어백'], [/SEAT ?BELT/, '안전벨트'], [/FORWARD COLLISION/, '전방충돌'], [/LANE/, '차로'],
@@ -1888,6 +1875,27 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     }
     return (COMPLAINT_WORD.find(([re]) => re.test(c)) ?? [])[1];
   };
+  const odiHint = (x) => {
+    // 다른 제조사 조사에 함께 적힌 차종(minorShare)·제조사가 여럿인 조사는 차명과 회사를 짝짓지 못한다 — 예전대로
+    const who = (x.why ?? [])[0]?.name, models = usRecallModels(x.models);
+    if (!models.length || x.minorShare || new Set((x.why ?? []).map((w) => w.name)).size > 1) return hint(who, ['미국', '조사'], ['미국'], ['미국']);
+    return hint(who, [models[0], complaintWord([{ component: x.component }]) ?? '조사'], [models[0]], models);
+  };
+  // NHTSA defect investigations (ODI) on beat cars or naming a Korean supplier: opened on 현대·기아·한국GM 차종 A, closed B.
+  const invBase = baselineOf(ur?.investigations ?? []);
+  for (const x of ur?.investigations ?? []) {
+    if (!fresh(x, invBase, x.closed ? 'closed' : 'opened') && !(x.changedAt && recent(x.changedAt))) continue;
+    const who = [...new Set((x.why ?? []).map((w) => w.name))].join('·');
+    push(x.tier ?? 'B', W['us-recalls'], { kind: `NHTSA 결함조사 ${x.kind}`, id: x.id, date: x.closed ?? x.opened, company: who,
+      fact: `미국 NHTSA ${x.type} ${x.action} ${x.kind} · ${x.models} · ${x.component} · 「${x.subject}」 · 개시 ${x.opened}${x.closed ? ` · 종결 ${x.closed}` : ''}${(x.recallCampaigns ?? []).length ? ` · 연결 리콜 ${x.recallCampaigns.join(',')}` : ''}`
+        + `${x.minorShare ? ` · 현대·기아·한국GM 차종은 조사 대상 ${x.minorShare.split('/')[1]}줄 중 ${x.minorShare.split('/')[0]}줄(다른 제조사 조사에 함께 적힘)` : ''} — 조사 개시는 결함 확정 아님`,
+      // 12-22: '미국'은 지명으로(질의만 좁히고 본문 필수 낱말로) — 사건 낱말로 두면 제목에 회사, 본문에 '미국'·'조사'(관세 조사 등)만 있는
+      // 기사도 결함조사 보도가 된다(영국 신차 등록·홍콩 BAIC 공시에서 같은 식으로 잘못 붙음)
+      // 12-24: 차종을 읽으면 차명과 부품 낱말로 찾는다 — DP26017(KIA SELTOS · POWER TRAIN, IVT 고장)을 "기아 미국 조사"로 찾아 「기아, 美 고객 만족도…
+      // JD파워 판매 조사 첫 1위」 같은 기사만 걸렸다. 차명은 지명처럼(질의·필수 낱말로만) 두어 차명만 든 다른 기사('셀토스 올해의 차')는 근거로 치지 않는다
+      url: x.url, check: x.tier === 'C' ? undefined : odiHint(x) });
+  }
+
   // 미국 소비자 결함 신고 급증(리콜·조사 전 단계): 출입처 차종의 부품별 최근 28일 신고가 앞 24주 평균의 2.5배 넘게 튄 것 B,
   // 같은 부품 리콜이 60일 안에 있으면 C. 신고는 소비자가 낸 것이라 A로 올리지 않는다(수집기 nhtsa_complaints.py).
   for (const x of ur?.complaints?.spikes ?? []) {

@@ -7229,9 +7229,11 @@ test('us_recalls: NHTSA full-file recalls with Korean links reach A; imports alo
   const items = await (await radarItems(new Request(ORIGIN + '/ingest/radar-items?hours=72', { headers: { Authorization: `Bearer ${TOKEN}` } }), env, { now: NOW })).json();
   const hit = items.items.find((x) => x.id === 'nhtsa:26V698000');
   assert.deepEqual([hit.check.who, hit.check.terms, hit.check.must], ['SK온', ['리콜', '아우디'], ['Q4', '9,048', '9048']]);
-  // 12-22: 결함조사의 '미국'은 지명(본문 필수) — 제목 판정은 '조사'로
+  // 12-24: 결함조사는 차명(지명처럼 — 질의·본문 필수)과 부품 낱말로 찾는다(DP26017 셀토스 변속기가 "기아 미국 조사"로 대조됐다)
   const odi = items.items.find((x) => x.id === 'odi:PE26010').check;
-  assert.deepEqual([odi.who, odi.terms, odi.places, odi.must], ['현대차', ['미국', '조사'], ['미국'], ['미국']]);
+  assert.deepEqual([odi.who, odi.terms, odi.places, odi.must], ['현대차', ['투싼', '전기장치'], ['투싼'], ['투싼']]);
+  const share = items.items.find((x) => x.id === 'odi:EA26097').check;
+  assert.deepEqual([share.terms, share.must], [['미국', '조사'], ['미국']]);   // 다른 제조사 조사(혼다)에 함께 적힌 차종은 예전대로
   // 브랜드만으로 찾지 않는다: 차종·대상 대수가 제목·요약에 하나는 있어야(10-31 운영: 아반떼 스트럿 24대 ↔ 투싼 에어백 남아공 기사)
   const bmw = items.items.find((x) => x.id === 'nhtsa:26V702000').check;
   assert.deepEqual([bmw.who, bmw.terms, bmw.places, bmw.must], ['BMW', ['X3', '리콜'], ['X3'], ['X3', '52,000', '52000', '5만2000', '5만2,000', '5만 2000', '5만2천']]);
