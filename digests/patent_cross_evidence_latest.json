@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T08:34:54+09:00",
-  "deskSourceGeneratedAt": "2026-12-24T08:34:52+09:00",
+  "generatedAt": "2026-12-24T10:43:30+09:00",
+  "deskSourceGeneratedAt": "2026-12-24T10:43:28+09:00",
   "crossSourceGeneratedAt": {
     "dartBusiness": "2026-12-23T12:00:41+09:00",
-    "dartContracts": "2026-12-24T08:14:22+09:00",
+    "dartContracts": "2026-12-24T08:51:52+09:00",
     "dartInvestmentChange": "2026-12-23T12:45:05+09:00"
   },
   "inputAvailability": {
@@ -17,8 +17,8 @@
   "publicChecksOnCurrentCandidates": 0,
   "stageCounts": {
     "hold_prior_coverage_or_known_case": 1,
-    "patent_only_no_project_identity": 124,
-    "research_only_press_not_checked": 35
+    "patent_only_no_project_identity": 136,
+    "research_only_press_not_checked": 23
   },
   "prioritized": [
     {
@@ -2974,6 +2974,38 @@
       "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
     },
     {
+      "publicationNumber": "1020260178147",
+      "title": "타이어 트레드용 고무조성물의 제조방법 및 그에 의한 고무조성물",
+      "coveredCompanies": [],
+      "topic": "제조공정·자동화",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 0,
+      "sameIssuerBackgroundSources": [],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
       "publicationNumber": "1020260174267",
       "title": "이차전지용 음극재 및 이의 제조방법",
       "coveredCompanies": [
@@ -3965,8 +3997,8 @@
       "publicationNumber": "1020260165798",
       "title": "열가소성 탄성체 조성물",
       "coveredCompanies": [
-        "현대모비스",
         "현대차",
+        "현대모비스",
         "기아"
       ],
       "topic": "화학소재·고분자",
@@ -4481,6 +4513,74 @@
       "technicalTerms": [
         "전고체"
       ],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178143",
+      "title": "동적물체와의 충돌을 방지하기 위한 차량의 속도 제어 방법 및 장치",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "자율주행·차량제어",
+      "technicalTerms": [],
       "sameIssuerDartRowsObserved": 42,
       "sameIssuerBackgroundSources": [
         {
@@ -5691,6 +5791,207 @@
       "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
     },
     {
+      "publicationNumber": "1020260178026",
+      "title": "합금 설계 방법, 합금 설계 시스템 및 이를 활용한 합금 제조 방법",
+      "coveredCompanies": [
+        "현대제철"
+      ],
+      "topic": "철강·비철 소재",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 12,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "utilization",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "segmentSales",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178295",
+      "title": "강재 및 이의 제조방법",
+      "coveredCompanies": [
+        "현대제철"
+      ],
+      "topic": "제조공정·자동화",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 12,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "utilization",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대제철",
+          "sourceType": "dart_business_table",
+          "reference": "segmentSales",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178470",
+      "title": "용접 구조체 및 그 제조방법",
+      "coveredCompanies": [
+        "포스코"
+      ],
+      "topic": "제조공정·자동화",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 19,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "포스코",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
+          "published": "20261113",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "포스코",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
+          "published": "20261113",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "포스코",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
+          "published": "20261113",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "포스코",
+          "sourceType": "dart_business_table",
+          "reference": "utilization",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
+          "published": "20261113",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
       "publicationNumber": "1020260174680",
       "title": "금속 수소화물 기반 저장 및 압축 시스템의 자동 재생 장치 및 금속 수소화물 기반 저장 및 압축 시스템의 재생 방법",
       "coveredCompanies": [
@@ -6174,6 +6475,346 @@
         "기아"
       ],
       "topic": "제조공정·자동화",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178352",
+      "title": "열화 상태 분석 장치 및 열화 상태 분석 방법",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "배터리·전동화",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178238",
+      "title": "차량의 열관리 시스템 및 그의 제어 방법",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178240",
+      "title": "리볼빙 밸브",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178241",
+      "title": "차량 및 그 주행 제어 방법",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "미분류·이종산업 탐색",
+      "technicalTerms": [],
+      "sameIssuerDartRowsObserved": 42,
+      "sameIssuerBackgroundSources": [
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "productionActual",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "현대차",
+          "sourceType": "dart_business_table",
+          "reference": "orderBacklog",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "productionCapacity",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        },
+        {
+          "company": "기아",
+          "sourceType": "dart_business_table",
+          "reference": "investment",
+          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
+          "published": "20261116",
+          "linkState": "same_company_only_no_patent_relation"
+        }
+      ],
+      "independentDartTechnicalOverlap": [],
+      "humanPublicCheckStatuses": {
+        "prior_coverage": "not_reviewed",
+        "company_response": "not_reviewed",
+        "actual_application": "not_reviewed",
+        "industry_impact": "not_reviewed",
+        "reporting_angle": "not_reviewed"
+      },
+      "missingVerification": [
+        "prior_coverage",
+        "company_response",
+        "actual_application",
+        "industry_impact",
+        "reporting_angle"
+      ],
+      "stage": "patent_only_no_project_identity",
+      "publicCompanyResponseMarkedByReporter": false,
+      "independentlyValidatedCompanyResponse": false,
+      "specificProjectLinkVerified": false,
+      "impactCausalityVerified": false,
+      "approvedForPublication": false,
+      "confirmedExclusive": false,
+      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
+    },
+    {
+      "publicationNumber": "1020260178297",
+      "title": "암 레스트가 장착된 시트 및 그 제어 방법",
+      "coveredCompanies": [
+        "현대차",
+        "기아"
+      ],
+      "topic": "미분류·이종산업 탐색",
       "technicalTerms": [],
       "sameIssuerDartRowsObserved": 42,
       "sameIssuerBackgroundSources": [
@@ -8204,377 +8845,8 @@
       "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
     },
     {
-      "publicationNumber": "1020260178147",
-      "title": "타이어 트레드용 고무조성물의 제조방법 및 그에 의한 고무조성물",
-      "coveredCompanies": [],
-      "topic": "제조공정·자동화",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 0,
-      "sameIssuerBackgroundSources": [],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178143",
-      "title": "동적물체와의 충돌을 방지하기 위한 차량의 속도 제어 방법 및 장치",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "자율주행·차량제어",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178352",
-      "title": "열화 상태 분석 장치 및 열화 상태 분석 방법",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "배터리·전동화",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178026",
-      "title": "합금 설계 방법, 합금 설계 시스템 및 이를 활용한 합금 제조 방법",
-      "coveredCompanies": [
-        "현대제철"
-      ],
-      "topic": "철강·비철 소재",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 12,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "utilization",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "segmentSales",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178295",
-      "title": "강재 및 이의 제조방법",
-      "coveredCompanies": [
-        "현대제철"
-      ],
-      "topic": "제조공정·자동화",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 12,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "utilization",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대제철",
-          "sourceType": "dart_business_table",
-          "reference": "segmentSales",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001807",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178470",
-      "title": "용접 구조체 및 그 제조방법",
-      "coveredCompanies": [
-        "포스코"
-      ],
-      "topic": "제조공정·자동화",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 19,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "포스코",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
-          "published": "20261113",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "포스코",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
-          "published": "20261113",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "포스코",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
-          "published": "20261113",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "포스코",
-          "sourceType": "dart_business_table",
-          "reference": "utilization",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113001258",
-          "published": "20261113",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178238",
-      "title": "차량의 열관리 시스템 및 그의 제어 방법",
+      "publicationNumber": "1020260177799",
+      "title": "무선 전력 수신 장치 및 시스템",
       "coveredCompanies": [
         "현대차",
         "기아"
@@ -8631,7 +8903,7 @@
         "industry_impact",
         "reporting_angle"
       ],
-      "stage": "research_only_press_not_checked",
+      "stage": "patent_only_no_project_identity",
       "publicCompanyResponseMarkedByReporter": false,
       "independentlyValidatedCompanyResponse": false,
       "specificProjectLinkVerified": false,
@@ -8641,8 +8913,8 @@
       "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
     },
     {
-      "publicationNumber": "1020260178240",
-      "title": "리볼빙 밸브",
+      "publicationNumber": "1020260177801",
+      "title": "서스펜션 장치",
       "coveredCompanies": [
         "현대차",
         "기아"
@@ -8699,143 +8971,7 @@
         "industry_impact",
         "reporting_angle"
       ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178241",
-      "title": "차량 및 그 주행 제어 방법",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "미분류·이종산업 탐색",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260178297",
-      "title": "암 레스트가 장착된 시트 및 그 제어 방법",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "미분류·이종산업 탐색",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
+      "stage": "patent_only_no_project_identity",
       "publicCompanyResponseMarkedByReporter": false,
       "independentlyValidatedCompanyResponse": false,
       "specificProjectLinkVerified": false,
@@ -9123,142 +9259,6 @@
           "reference": "segmentSales",
           "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814004065",
           "published": "20260814",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260177799",
-      "title": "무선 전력 수신 장치 및 시스템",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "미분류·이종산업 탐색",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        }
-      ],
-      "independentDartTechnicalOverlap": [],
-      "humanPublicCheckStatuses": {
-        "prior_coverage": "not_reviewed",
-        "company_response": "not_reviewed",
-        "actual_application": "not_reviewed",
-        "industry_impact": "not_reviewed",
-        "reporting_angle": "not_reviewed"
-      },
-      "missingVerification": [
-        "prior_coverage",
-        "company_response",
-        "actual_application",
-        "industry_impact",
-        "reporting_angle"
-      ],
-      "stage": "research_only_press_not_checked",
-      "publicCompanyResponseMarkedByReporter": false,
-      "independentlyValidatedCompanyResponse": false,
-      "specificProjectLinkVerified": false,
-      "impactCausalityVerified": false,
-      "approvedForPublication": false,
-      "confirmedExclusive": false,
-      "nextStep": "동일 출입처 DART 자료에서 특정 특허-사업 연결 근거 미발견 · 기업 문의 필요"
-    },
-    {
-      "publicationNumber": "1020260177801",
-      "title": "서스펜션 장치",
-      "coveredCompanies": [
-        "현대차",
-        "기아"
-      ],
-      "topic": "미분류·이종산업 탐색",
-      "technicalTerms": [],
-      "sameIssuerDartRowsObserved": 42,
-      "sameIssuerBackgroundSources": [
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "productionActual",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "현대차",
-          "sourceType": "dart_business_table",
-          "reference": "orderBacklog",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001437",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "productionCapacity",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
-          "linkState": "same_company_only_no_patent_relation"
-        },
-        {
-          "company": "기아",
-          "sourceType": "dart_business_table",
-          "reference": "investment",
-          "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001529",
-          "published": "20261116",
           "linkState": "same_company_only_no_patent_relation"
         }
       ],
