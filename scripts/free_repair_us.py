@@ -332,6 +332,9 @@ def match_rows(rows, parts, domestic_date=None):
     return out[:MAX_MATCHES]
 
 
+CAMPAIGN_IDS = 15   # 조회한 캠페인 번호를 남기는 최대 개수
+
+
 class Unknown(Exception):
     """NHTSA가 모르는 차명·연식(HTTP 400) — 11-22 첫 운영: SANTA FE·SONATA 2027년형이 400(아직 등록 전 연식). 조회 실패가 아니다."""
 
@@ -359,6 +362,7 @@ def repicked(x):
 def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
     """출입처·상세 읽은 공지에 us 칸을 채운다(새 글부터, 한 번). 돌려줌: 점검 {calls, checked, linked, failed, waiting}."""
     stamp = now.isoformat(timespec="seconds")
+    recent = (now - dt.timedelta(days=90)).date().isoformat()
     for x in items:   # 11-22 첫 운영 저장분: HTTP 400(모르는 연식)을 실패로 적었다 — 한 번 고쳐 둔다
         us = x.get("us") or {}
         bits = [b.strip() for b in str(us.get("error") or "").split(";") if b.strip()]
@@ -376,7 +380,10 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
                  # 12-12: 고를 차종·연식 규칙이 바뀐 공지(먼저 적힌 차종·차종별 생산일자)는 한 번 다시 본다
                  or (x["us"].get("status") in ("ok", "partial") and x["us"].get("models") and repicked(x))
                  # 12-19: 지난 연식의 다른 미국 차명(K5→OPTIMA)으로 조회할 '모르는 연식'이 남은 공지는 한 번 다시 본다
-                 or (x["us"].get("status") in ("ok", "partial") and renamed(x["us"])))]
+                 or (x["us"].get("status") in ("ok", "partial") and renamed(x["us"]))
+                 # 12-24: 맞는 리콜이 없던 최근 90일 공지는 조회한 캠페인 번호(ids)를 남기려 한 번 다시 본다
+                 or (x["us"].get("status") in ("ok", "partial") and x["us"].get("parts") and not x["us"].get("matches")
+                     and "ids" not in x["us"] and str(x.get("date") or "") >= recent))]
     todo.sort(key=lambda x: (x.get("date") or "", int(x.get("no") or 0)), reverse=True)
     calls = checked = linked = failed = waiting = 0
     for x in todo:
@@ -412,6 +419,9 @@ def link(items, get, now, *, sleep=time.sleep, budget=BUDGET):
         x["us"] = {"at": stamp, "status": status, "company": x.get("company"), "make": make, "models": names, "years": years,
                    **({"gen": f"{gen[0]} {gen[1]}"} if gen else {}),
                    "parts": [label for label, _, _ in parts], "pv": PARTS_VERSION, "campaigns": len({r.get("NHTSACampaignNumber") for r in rows if r.get("NHTSACampaignNumber")}),
+                   # 12-24: K5 4916이 '조회한 리콜 7건 · 맞는 리콜 없음'이었는데 보도된 미국 퍼지 밸브 리콜이 7건 안에 있었는지 알 수 없었다 —
+                   # 조회한 캠페인 번호를 남겨 '안 걸렸다'와 '조회 결과에 없었다'를 가린다
+                   "ids": sorted({str(r.get("NHTSACampaignNumber")).strip() for r in rows if str(r.get("NHTSACampaignNumber") or "").strip()})[:CAMPAIGN_IDS],
                    "matches": match_rows(rows, parts, x.get("date")) if parts else [],
                    **({"unknown": unknown} if unknown else {}), **({"asked": asked} if asked else {}),
                    **({"error": "; ".join(errors)[:160], "tries": prev_tries + 1} if errors else {})}

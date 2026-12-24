@@ -114,6 +114,20 @@ class Link(unittest.TestCase):
         # 다음 실행은 다시 조회하지 않는다
         self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)
 
+    def test_no_match_keeps_checked_campaign_ids_and_old_no_match_rechecked_once_12_24(self):
+        # 12-24 운영: K5 4916이 '조회한 리콜 7건 · 맞는 리콜 없음' — 보도된 미국 퍼지 밸브 리콜이 7건 안에 있었는지 알 수 없었다
+        x = dict(PALISADE, date="2026-11-20")
+        x["us"] = {"status": "ok", "company": "현대차", "parts": ["ABS"], "pv": u.PARTS_VERSION, "models": ["PALISADE"],
+                   "years": u.years_for(x), "campaigns": 1, "matches": []}
+        api = Api({"model=PALISADE": [OTHER]})
+        self.assertGreater(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)       # ids 없는 옛 저장분은 한 번 다시 본다
+        self.assertEqual((x["us"]["ids"], x["us"]["matches"]), (["24V100000"], []))
+        self.assertEqual(u.link([x], api, NOW, sleep=lambda s: None)["calls"], 0)          # 한 번만
+        old = dict(PALISADE, date="2026-06-01")
+        old["us"] = {**x["us"]}
+        old["us"].pop("ids")
+        self.assertEqual(u.link([old], api, NOW, sleep=lambda s: None)["calls"], 0)        # 90일 넘은 공지는 다시 안 본다
+
     def test_symptom_word_12v_is_broad_and_title_part_wins_12_01(self):
         # 12-01 운영: 4895 아이오닉6 무선충전 유닛(WPC) 무상수리 ↔ 2024-11 ICCU 리콜(12V 배터리)이 '743일 앞'으로 A가 됐다
         wpc = item("4895", "[현대] 아이오닉6 등 4차종 - 무선충전 유닛(WPC) 관련 무상수리", "아이오닉6(CE PE)", "2025-06-11 ~ 2026-09-07",
