@@ -284,3 +284,12 @@ export function uniqueList(text) {
   }
   return out.join(', ');
 }
+
+// 나라장터 계약(12-24): 계약일 칸이 등록일보다 뒤인 줄 — 12-24 운영: 두산에너빌리티 「동계 신촌지구 마을하수도 설치공사(4차)」 계약일 2027-12-10,
+// 기아 「2027년 공무용차량 시민 공유서비스 임차 용역」 계약일 2027-01-01이 '계약일·등록일 최근 5일' 목록에 날짜 그대로 떴다(앞날이라 최근 필터를 늘 통과).
+// 차수·임차 시작일을 적었거나 입력 오류일 수 있다 — 날짜를 바꾸지 않고 그 사정을 적는다. 날짜를 못 읽거나 하루 안이면 ''
+export function g2bAheadNote(x) {
+  const a = Date.parse(String(x?.date ?? '').slice(0, 10)), b = Date.parse(String(x?.registered ?? '').slice(0, 10));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a - b <= 86400000) return '';
+  return ` · 계약일 칸(${String(x.date).slice(0, 10)})이 등록일(${String(x.registered).slice(0, 10)})보다 뒤 — 차수·임차 시작일을 적었거나 입력 오류일 수 있음(나라장터 원문 확인)`;
+}

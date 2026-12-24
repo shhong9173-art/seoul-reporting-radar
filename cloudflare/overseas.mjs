@@ -16,7 +16,7 @@ async function feedSection(ctx, feed, file, build) {
 }
 import { storeOp } from './store.mjs';
 import { kstMD, maintenanceMemo } from './stack_memo.mjs';
-import { MAX_TEXT, clampInt, hasQuery, kstDate, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
+import { MAX_TEXT, clampInt, g2bAheadNote, hasQuery, kstDate, kstSeenDay, partyLabel, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { lastBrowserSlot } from './local_browser.mjs';
 import { AHEAD_NOTE, aheadLine, euMergerPhase1, euProceedingLines, foreignAhead } from './ahead.mjs';
 import { foreignGloss, lineText } from './gloss.mjs';
@@ -4690,7 +4690,7 @@ async function krSignalsBody(ctx, args, squeezed = 0, raw = false) {
           + (/단가/.test(`${x.title ?? ''} ${x.method ?? ''}`) ? ' · 단가계약(금액은 한도·추정일 수 있음)' : ''));
         out.push(`   계약: 「${x.title}」 · 수요기관 ${x.buyer || '?'} · 계약기관 ${x.agency || '?'}${x.period ? ` · 기간 ${x.period}` : ''}${x.longTerm ? ` · ${x.longTerm}` : ''}`
           + ` · 계약번호 ${x.contractNo}${x.noticeNo ? ` · 공고 ${x.noticeNo}` : ''} · 사업자번호 ${x.bizno || '?'} (원문: 나라장터에서 계약번호로)`
-          + (lateDays(x) > 7 ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${lateDays(x)}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : ''));
+          + (lateDays(x) > 7 ? ` · 등록 ${String(x.registered).slice(0, 10)}(계약일보다 ${lateDays(x)}일 늦게 — 계약 자체는 새 일이 아닐 수 있음)` : '') + g2bAheadNote(x));
         if (tw.length) out.push(`   같은 업체·계약명·금액 줄이 계약번호만 달리 ${tw.length + 1}건(${[x, ...tw].map((t) => `${t.contractNo}${t.date ? ` 계약일 ${t.date}` : ' 계약일 칸 비어 있음'}`).join(' · ')}) — 재등록·정정일 수 있음, 같은 계약인지 나라장터에서 확인${seenTwin ? ' · 앞서 본 같은 줄이 있어 [신규] 표시 안 함' : ''}`);
       }
       if (!rows.length) out.push('없음');
