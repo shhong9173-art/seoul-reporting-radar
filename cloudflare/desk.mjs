@@ -14,6 +14,14 @@ import { naverNews } from './live_tools.mjs';
 
 // 알림 직전 네이버 대조: 사건 낱말에서 뺄 흔한 말(radar_press_check.GENERIC과 같게)
 const QUICK_GENERIC = new Set(['미국', '공장', '계약']);
+// 12-24: 대조 힌트는 있는데 사건 낱말(흔한 말·지명을 뺀 낱말)이 없으면 자동 대조(radar_press_check.event_words)가 보지 않는다 — 국회 법안은 예외
+// (12-24 운영: 인도 법인 'Additional details' 공시(B, 12-22 21:09)는 힌트가 '인도'뿐이라 세 번 실행이 지나도 '아직 대조 전(다음 자동 대조 …)'으로 떴다)
+export const noEventWords = (x) => {
+  const c = x?.check;
+  if (!c || typeof c !== 'object' || x.watch === W.bills) return false;
+  const places = new Set((c.places ?? []).map(String));
+  return !(c.terms ?? []).map(String).some((t) => t.trim() && !QUICK_GENERIC.has(t) && !places.has(t));
+};
 // 알림 직전 네이버 대조에 쓰는 이름 — 기사 제목에 실제로 쓰는 이름(첫째가 질의). 보도 대조(scoop_screen ALIASES·PRESS_NAME)와 같게
 const PRESS_NAMES = { '메르세데스-벤츠 코리아': ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'], 메르세데스벤츠코리아: ['벤츠', '메르세데스-벤츠', '메르세데스벤츠', '벤츠코리아'],
   BMW코리아: ['BMW'], 폭스바겐코리아: ['폭스바겐'], 아우디코리아: ['아우디'], 혼다코리아: ['혼다'], 현대차: ['현대차', '현대자동차'], HL만도: ['HL만도', '만도'],
@@ -319,6 +327,7 @@ export async function scoopDesk(ctx, args) {
     if (press.length) out.push(...press);
     else if (x.watch === W.screen && x.verdict) out.push(`   보도 대조: 단독 후보 심사(scoop_screen)가 따로 대조한 결과 '${x.verdict}'(위 줄) — 질의·채널은 scoop_screen에서. 레이더 자동 대조는 이 항목을 따로 안 본다`);
     else if (!x.check) out.push('   보도 대조(자동): 안 함 — 이 종류는 검색 낱말을 정할 수 없어 자동 대조 대상이 아님. news_check로 직접(낱말 바꿔 2~3번)');
+    else if (noEventWords(x)) out.push('   보도 대조(자동): 안 함 — 대조 낱말이 회사·지명·흔한 말뿐이라 기사 제목을 가를 수 없어 자동 대조하지 않음. 원문에서 사건 낱말을 골라 news_check로 직접(낱말 바꿔 2~3번)');
     // 항목 날짜가 72시간(자동 대조 범위)보다 오래됐는데 기록이 없으면 다음 실행도 안 본다(B는 범위를 지나면 새로 안 봄 — A만 한 번 늦게 본다).
     // 11-22 운영: 11-12 'Sears v. Hyundai Motor America'(B)가 열흘째 '아직 대조 전(다음 자동 대조 …)'으로 떴다.
     else if (nowMs - Date.parse(x.date ?? '') > 72 * 3600000 && x.tier !== 'A') out.push('   보도 대조(자동): 기록 없음 — 72시간 대조 범위를 지났거나 실행 상한(40건)에 밀렸다. B는 범위를 지나면 다시 보지 않는다 — news_check로 직접(낱말 바꿔 2~3번)');
