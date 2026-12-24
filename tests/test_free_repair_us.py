@@ -181,6 +181,26 @@ class Link(unittest.TestCase):
         self.assertEqual([m["campaign"] for m in u.match_rows([eps, heat], u.domestic_parts(steer))], ["26V100000"])
         self.assertGreaterEqual(u.PARTS_VERSION, 5)   # 낱말이 바뀐 공지(4915)는 한 번 다시 본다
 
+    def test_controller_title_adds_cause_part_12_24(self):
+        # 12-24 kr_fuel: 4916 K5 1.6T '엔진 제어장치(ECU)' 공지 — 원인 '퍼지라인 체크밸브'를 안 보고 ECU로만 맞춰 '같은 부품 리콜 없음'이 됐다
+        # (캐나다 교통부 리콜 2025-638 K5 2021~2024 1.6T: purge control system check valve · fuel tank · ECU 업데이트)
+        k5 = item("4916", "[기아] K5 1.6T - 엔진 제어장치(ECU) 관련 무상수리", "K5(DL3) 1.6T", "2019-07-09 ~ 2022-06-22",
+                  "퍼지라인 체크밸브 내부 손상으로 인한 작동불량으로 연료탱크로의 터보 압력 역류가 발생할 수 있으며 이런 경우 간헐적으로 연료탱크 미세변형이 발생할 가능성",
+                  date="2026-12-15", company="기아")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(k5)], ["ECU", "퍼지 밸브"])   # 원인 대목 뒤의 터보·연료탱크(증상)는 안 씀
+        purge = {"NHTSACampaignNumber": "25V794000", "Component": "FUEL SYSTEM, GASOLINE", "ReportReceivedDate": "20/11/2025",
+                 "Summary": "The check valve for the purge control system may wear, causing the fuel tank to expand.", "Model": "K5", "ModelYear": "2021"}
+        turbo = {"NHTSACampaignNumber": "25V100000", "Component": "ENGINE", "ReportReceivedDate": "01/02/2025",
+                 "Summary": "Vehicles with a turbocharged engine may have a cracked oil line.", "Model": "K5", "ModelYear": "2021"}
+        self.assertEqual([m["campaign"] for m in u.match_rows([purge, turbo], u.domestic_parts(k5))], ["25V794000"])
+        # 제목이 제어기가 아니면 그대로 제목 부품만(12-01 무선충전·12-19 전원 분배 규칙)
+        wpc = item("5003", "[현대] 싼타페 - 무선충전 유닛(WPC) 관련 무상수리", "싼타페", "2026-01-01 ~ 2026-06-01", "퍼지 밸브 문제로 인해 12V 배터리 방전")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(wpc)], ["무선충전"])
+        # 원인 대목이 없으면 제어기만
+        ecu = item("5004", "[현대] 아반떼 N - 엔진제어장치(ECU) 관련 무상수리", "아반떼 N", "2021-01-06 ~ 2026-10-30", "가변배기 밸브 제어 조건 설정 문제로 배기소음 기준 초과 가능성")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(ecu)], ["ECU"])
+        self.assertGreaterEqual(u.PARTS_VERSION, 6)   # 낱말이 바뀐 공지(4916)는 한 번 다시 본다
+
     def test_rebranded_notice_is_linked_again_once_12_01(self):
         # 4902: 게시판 머리말 '[기아]'로 기아 차종만 찾아 'no-model' — fix_brand가 혼다로 고친 뒤 혼다 차종(ODYSSEY·PILOT)으로 한 번 다시
         x = item("4902", "[기아] ODYSSEY 등 2차종 - 스타터 모터 관련 무상수리", "ODYSSEY, PILOT", "2017-06-24 ~ 2026-02-19",
