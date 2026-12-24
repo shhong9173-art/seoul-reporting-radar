@@ -201,6 +201,28 @@ class Facts(unittest.TestCase):
         self.assertNotIn("계약내역", f.correction_line(old))
         self.assertTrue(f.unchanged("1,000", "1000") and not f.unchanged("-", "2026-12-31"))
 
+    def test_issuer_note_under_table_12_24(self):
+        # 12-24 운영: LS일렉트릭 20261223800475 — 정정 표 아래 한 칸 글이 감액 이유(관세 부담 주체 변경, 축소·취소 아님)를 적었는데
+        # 한 줄은 '계약금액 -16.4%'뿐이라 감액 기사처럼 읽혔다
+        lse = table([["3. 정정사유", "계약금액 변경"], ["정정항목", "정정전", "정정후"], ["2. 계약내역", "-", "-"],
+                     ["계약금액(원)", "138,190,662,343", "115,592,674,853"], ["매출액대비(%)", "3.04", "2.54"]])
+        say = table([["금번 계약금액 변경은 미국의 외국 수입신고인(IOR, Importer of Record) 요건 강화에 대응하여 수입신고인 및 관세납부 주체를 "
+                      "당사에서 LS ELECTRIC AMERICA Inc.로 변경한 데 따른 것입니다. 계약금액은 수입신고인이 부담하는 관세 등 제반 비용이 "
+                      "계약금액에서 제외됨에 따라 감소하였으며, 공급물량 축소 또는 계약 취소에 따른 감액은 아닙니다."]])
+        body = table([["1. 판매ㆍ공급계약 구분", "기타 판매ㆍ공급계약"], ["- 체결계약명", "신재생에너지 발전사업 PJT"],
+                      ["향후 진행과정에서 계약기간 및 계약금액 등은 변경될 수 있음."]])
+        fix = f.correction([lse + say + body])
+        self.assertTrue(fix["note"].startswith("금번 계약금액 변경은 미국의 외국 수입신고인"))
+        self.assertTrue(fix["note"].endswith("계약 취소에 따른 감액은 아닙니다."))   # '축소·취소 아님'이 끝 문장이라 다 싣는다
+        line = f.correction_line(fix)
+        self.assertIn("계약금액(원) 138,190,662,343원(약 1,382억원) → 115,592,674,853원(약 1,156억원)(-16.4%)", line)
+        self.assertIn("회사가 적은 정정 설명 「금번 계약금액 변경은", line)
+        self.assertNotIn("사유에 해지·취소", fix.get("material") or [])   # 설명 속 '취소'는 해지·취소 판정에 안 쓴다
+        # 설명 없는 정정(효성중공업)은 그대로, 정정 표 앞의 한 칸 글은 설명이 아니다
+        self.assertNotIn("note", f.facts("[기재정정]단일판매ㆍ공급계약체결", [HYO_FIX + HYO_BODY])["correction"])
+        self.assertNotIn("note", f.correction([say + lse]))
+        self.assertEqual(f.sentences("가" * 300, 50), "가" * 49 + "…")
+
     def test_material_corrections(self):
         self.assertNotIn("material", f.facts("[기재정정]단일판매ㆍ공급계약체결", [HYO_FIX + HYO_BODY])["correction"])  # -0.5%
         # 두산에너빌리티 20261026800529(10-31 운영): 계약기간 종료일 2029-07-01 → 2030-01-28
