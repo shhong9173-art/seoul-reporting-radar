@@ -4334,8 +4334,12 @@ test('radar_today 지자체 공고: 공고번호가 시·군 이름으로 시작
       dept: '투자유치과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/h' },
     { id: 'local:울산광역시 남구:7', city: '울산광역시 남구', tier: 'C', no: null, title: '도로점용 허가 공고', dept: '건설과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/u',
       detail: { title: '도로점용 허가 공고', body: '고시공고번호 : 울산광역시 남구 공고 제2026-2027호 담당부서 건설과' } },
-    { id: 'local:당진시:3', city: '당진시', tier: 'C', no: '공고 제2026-100호', title: '당진 항만 공고', dept: '항만과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/d' }] });
+    { id: 'local:당진시:3', city: '당진시', tier: 'C', no: '공고 제2026-100호', title: '당진 항만 공고', dept: '항만과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/d' },
+    // 12-24: 수집기가 주유소 공사를 A에서 B로 내린 공고(울주 GS칼텍스 구영주유소 해체)는 까닭을 붙인다
+    { id: 'local:울주군:69125', city: '울주군', tier: 'B', listTier: 'A', retail: true, company: 'GS칼텍스', no: '울산광역시 울주군 공고 제2026-3415호',
+      title: '건설(해체)공사 안전점검 수행기관 지정 공고[범서 GS칼텍스주식회사]', dept: '주택과', date: recent.slice(0, 10), firstSeen: recent, url: 'https://e/g' }] });
   const r = (await call('radar_today', { include_minor: true, limit: 60 }, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(r, /\[B · [^\]]*\][\s\S]*지정 공고\[범서 GS칼텍스주식회사\]」 · 주택과 · 등록 [\d-]+ · 주유소 공사라 B\(공장·설비 변화 아님\) — 제목만 확인/);
   assert.match(r, /화성시 공고 제2026-4294호 「송산그린시티 국가산업단지/);
   assert.doesNotMatch(r, /화성시 화성시/);
   assert.match(r, /울산광역시 남구 공고 제2026-2027호 「도로점용 허가 공고」/);
