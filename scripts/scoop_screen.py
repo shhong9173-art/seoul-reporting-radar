@@ -338,7 +338,9 @@ def from_clue(x):
         if pair:
             fmt = lambda v: f"{int(v.replace(',', '')):,}"
             title = f"{title} 숫자 {fmt(pair.group(1))} → {fmt(pair.group(2))} ({pair.group(3).strip()})"
-    m = re.search(r"숫자\s*([\d,]+)\s*→\s*([\d,]+)\s*\(([^)]*)\)", title)
+    # 12-24: 소수 값('금 9.29 → 7.34 (톤)')도 읽는다 — 못 읽으면 제목 전체가 낱말 재료가 되어 숫자 뒤 표 이름으로
+    # "고려아연 생산실적 지배회사"를 찾았고(12-24 08:36 미보도 후보), 수치 대조도 못 했다
+    m = re.search(r"숫자\s*(-?[\d,]+(?:\.\d+)?)\s*→\s*(-?[\d,]+(?:\.\d+)?)\s*\(([^)]*)\)", title)
     if m:
         unit = m.group(3).strip()
         nums |= num_forms(m.group(1), unit) | num_forms(m.group(2), unit)
@@ -351,6 +353,10 @@ def from_clue(x):
     # 12-20: 사업보고서 표 칸이 '…/인도공장'이면 그 공장이 단서의 주인공이다. 앞 칸(구분 '완성차')으로 "기아 완성차"를 찾아
     # 기아 인도공장 생산능력 273,000→324,000대가 미보도 후보로 남았다(11-13 「기아, 인도에 20억달러 추가 투자… 제2공장 신설」).
     # 지명과 '공장'으로 찾고, '공장'이 없는 기사('기아 EV 고객 인도')는 근거로 치지 않는다
+    # 표 칸이 한 글자('금')라 낱말이 하나도 안 남으면 숫자 뒤 표 이름('생산실적 표')만 쓴다 — 괄호 안 보고 주체('지배회사')는 기사에 안 나온다
+    if not terms and m and x.get("source") == "DART_METRIC":
+        table = re.search(r"·\s*([가-힣]{2,8})\s*표", title[m.end():])
+        terms, alts = ([table.group(1)], {}) if table else (terms, alts)
     plant = re.search(r"(?<![가-힣])([가-힣]{2,6})공장(?![가-힣])", body) if x.get("source") == "DART_METRIC" else None
     plant_must = []
     if plant and canon(plant.group(1)) != company:
