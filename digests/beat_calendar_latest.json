@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-24T16:54:13+09:00",
+ "generatedAt": "2026-12-25T07:24:23+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-22",
-  "to": "2028-01-28"
+  "from": "2026-12-23",
+  "to": "2028-01-29"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
   "filings": 6,
-  "past": 23,
+  "past": 21,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 29
+   "matched": 27
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 29,
+   "cached": 27,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -945,32 +945,6 @@
    "time": "",
    "quote": "일시 및 장소 일시 2026-11-17 --:-- 장소 싱가포르, 홍콩 2.",
    "purpose": "2026년 3분기 실적 및 사업현황 설명",
-   "parser": 2
-  },
-  {
-   "rcept": "20261109800482",
-   "company": "기아",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-09",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109800482",
-   "date": "2026-11-16",
-   "time": "",
-   "quote": "일시 및 장소 일시 2026-11-16 --:-- 장소 보스턴, 뉴욕, 토론",
-   "purpose": "해외지역 방문 IR (Non-Deal Roadshow) 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261109800476",
-   "company": "기아",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-09",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261109800476",
-   "date": "2026-11-16",
-   "time": "",
-   "quote": "일시 및 장소 일시 2026-11-16 --:-- 장소 홍콩, 싱가포르 2.",
-   "purpose": "해외지역 방문 IR (Non-Deal Roadshow) 실시",
    "parser": 2
   }
  ],
