@@ -7651,7 +7651,8 @@ test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 �
   const now = new Date(Date.now() - 3600000).toISOString();
   const inv = (i) => ({ id: `odi:PE2600${i}`, action: 'PE26' + i, type: '예비평가(PE)', kind: '조사 개시', opened: `2026-11-0${i}`, models: `HYUNDAI MODEL${i} 2025`,
     component: 'AIR BAGS', subject: `Subject ${i}`, why: [{ name: '현대차', role: '제조사(출입처 브랜드)', beat: '현대차' }], url: `https://www.nhtsa.gov/recalls?nhtsaId=PE2600${i}`, isNew: true });
-  const sp = (i) => ({ id: `cmpl:HYUNDAI:M${i}`, make: 'HYUNDAI', model: `M${i}`, beat: '현대차', brand: '현대차', complaints: 9, years: '2025(9)', tier: 'B',
+  // 12-24: 같은 글을 거듭 낸 신고를 한 건으로 묶었으면 그 수를 적는다(카니발 2022년형 11786334·11786335)
+  const sp = (i) => ({ id: `cmpl:HYUNDAI:M${i}`, make: 'HYUNDAI', model: `M${i}`, beat: '현대차', brand: '현대차', complaints: 9, ...(i === 1 ? { duplicates: 1 } : {}), years: '2025(9)', tier: 'B',
     parts: [{ component: 'STEERING', recent: 9, baselinePer28: 1 }], samples: [], recentRecalls: [], sameComponentRecall: [], url: 'https://api.nhtsa.gov/x',
     firstSeen: now, lastSeen: now, active: true, isNew: true });
   const doc = { schema: 'us_recalls/v1', generatedAt: now, windowDays: 21, checks: [{ source: 'NHTSA 전체 리콜 파일', status: 'ok' }], rules: [], recalls: [],
@@ -7664,6 +7665,8 @@ test('us_recalls 결함조사·소비자 신고 급증 칸(12-13): limit보다 �
   const cmp = t.split('[소비자 결함 신고 급증')[1].split('[제조사 통신')[0];
   assert.match(cmp, /\] 3건/);
   assert.match(cmp, /\n… 남은 1건\n/);
+  assert.match(cmp, /현대차 M1 · 연식 2025\(9\) · 신고 9건\(같은 글 거듭 낸 1건은 한 건으로\) · 처음 본 날/);
+  assert.match(cmp, /현대차 M2 · 연식 2025\(9\) · 신고 9건 · 처음 본 날/);
   const all = (await call('us_recalls', { limit: 5 }, opts)).text;
   assert.doesNotMatch(all.split('[결함조사(ODI)')[1].split('[제조사 통신')[0], /남은 \d+건/);
 });

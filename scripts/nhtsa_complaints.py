@@ -84,15 +84,35 @@ def day(v):
         return None
 
 
+DUP_MIN_CHARS = 80      # 이보다 짧은 신고 글은 우연히 같을 수 있어 같은 신고로 묶지 않는다
+
+
+def duplicate_map(rows):
+    """같은 차종·연식에 글자가 똑같은 신고(소비자가 같은 글을 두 번 낸 것) → 가장 앞 신고 번호.
+    12-24 운영: 기아 카니발 2022년형 신고 11786334·11786335가 같은 날 같은 글 — 신고 8건(문턱 8건)으로 급증 B에 떴다."""
+    groups = collections.defaultdict(set)
+    for r in rows:
+        t = re.sub(r"\s+", " ", r[TEXT] or "").strip().lower()
+        if len(t) >= DUP_MIN_CHARS:
+            groups[(r[MAKE].upper(), r[MODEL].strip().upper(), r[YEAR], t)].add(r[ODINO])
+    out = {}
+    for ids in groups.values():
+        if len(ids) > 1:
+            keep = min(ids, key=lambda o: (len(o), o))
+            out.update({o: keep for o in ids if o != keep})
+    return out
+
+
 def aggregate(rows):
-    """차종×부품별 최근·기준 신고 번호와 화재·충돌·부상, 연식, 원문 발췌."""
+    """차종×부품별 최근·기준 신고 번호와 화재·충돌·부상, 연식, 원문 발췌. 같은 글을 거듭 낸 신고는 한 건으로 센다."""
     end = max((d for d in (day(r[DATEA]) for r in rows) if d), default=None)
     if end is None:
         return None, {}
+    dup = duplicate_map(rows)
     recent_from = end - dt.timedelta(days=WINDOW_DAYS)
     base_from = recent_from - dt.timedelta(days=BASE_DAYS)
     agg = collections.defaultdict(lambda: {"recent": set(), "base": set(), "fire": set(), "crash": set(), "injured": set(), "deaths": set(),
-                                           "yearOf": {}, "samples": {}})
+                                           "yearOf": {}, "samples": {}, "dups": set()})
     model_fire = collections.defaultdict(lambda: {"recent": set(), "base": set()})
     for r in rows:
         d = day(r[DATEA])
@@ -100,7 +120,9 @@ def aggregate(rows):
             continue
         make, model = r[MAKE].upper(), r[MODEL].strip().upper()
         a = agg[(make, model, comp_top(r[COMP]))]
-        odi = r[ODINO]
+        odi = dup.get(r[ODINO], r[ODINO])
+        if odi != r[ODINO] and d > recent_from:
+            a["dups"].add(r[ODINO])
         fire = r[FIRE] == "Y"
         if d > recent_from:
             a["recent"].add(odi)
@@ -180,7 +202,7 @@ def spikes(window, agg, recalls):
         n, base = len(f["recent"]), len(f["base"]) / (BASE_DAYS / WINDOW_DAYS)
         if n >= FIRE_MIN and n >= 2 * max(base, 0.5):
             parts = [(c, a) for (mk, md, c), a in agg["parts"].items() if (mk, md) == (make, model) and a["fire"]]
-            merged = {"recent": f["recent"], "base": f["base"], "fire": f["recent"], "crash": set(), "injured": set(), "deaths": set(),
+            merged = {"recent": f["recent"], "base": f["base"], "fire": f["recent"], "crash": set(), "injured": set(), "deaths": set(), "dups": set(),
                       "yearOf": {k: v for _, a in parts for k, v in a["yearOf"].items() if k in f["recent"]},
                       "samples": {k: v for _, a in parts for k, v in a["samples"].items() if k in f["recent"]}}
             by_model[(make, model)].append((FIRE_LABEL, n, base, merged))
@@ -202,6 +224,7 @@ def spikes(window, agg, recalls):
         out.append({
             "id": f"cmpl:{make}:{model}", "make": make, "model": model, "beat": beat, "brand": name,
             "window": [window[0].isoformat(), window[1].isoformat()], "complaints": len(ids),
+            **({"duplicates": n_dup} if (n_dup := len(set().union(*(p[3]["dups"] for p in parts)))) else {}),
             "parts": [{"component": c, "recent": n, "baselinePer28": round(b, 1), "fire": len(a["fire"]), "crash": len(a["crash"]),
                        "injured": len(a["injured"]), "deaths": len(a["deaths"])} for c, n, b, a in parts],
             "fire": len(set().union(*(p[3]["fire"] for p in parts))), "crash": len(set().union(*(p[3]["crash"] for p in parts))),
@@ -263,7 +286,8 @@ def collect(now, previous, recall_rows, *, get):
 
 
 RULES = ["소비자 결함 신고는 소비자가 NHTSA에 낸 것이고 결함 확정이 아니다. 최근 28일 신고를 그 앞 24주(28일당 평균)와 견줘 부품별로 "
-         f"{MIN_RECENT}건 이상·{RATIO}배 이상 튄 차종만 본다(신고 한 건이 부품 여러 칸에 걸려 부품별 합은 신고 수보다 크다).",
+         f"{MIN_RECENT}건 이상·{RATIO}배 이상 튄 차종만 본다(신고 한 건이 부품 여러 칸에 걸려 부품별 합은 신고 수보다 크다). "
+         "같은 차종·연식에 글이 똑같은 신고(거듭 제출)는 한 건으로 센다.",
          f"같은 차종·같은 부품 리콜이 {RECALL_DAYS}일 안에 있으면 리콜 공지를 보고 낸 신고일 수 있어 참고(C). 화재 신고만 몰린 차종은 "
          f"{FIRE_B}건·평소 3배 넘을 때만 B, 그 밖에는 참고(C) — 연식이 흩어진 화재 몇 건은 원인이 다를 수 있다.",
          "신고 원문 발췌는 소비자 서술이다. 사실 확인·국내 판매 차량 해당 여부는 회사·국토부(자동차리콜센터) 확인 대상이다."]

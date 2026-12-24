@@ -1976,7 +1976,7 @@ export async function usRecalls(ctx, args) {
   for (const r of cm?.rules ?? []) out.push(`규칙: ${r}`);
   for (const x of spikes.slice(0, limit)) {
     const harm = [x.fire && `화재 ${x.fire}`, x.crash && `충돌 ${x.crash}`, x.injured && `부상 ${x.injured}`, x.deaths && `사망 ${x.deaths}`].filter(Boolean).join('·');
-    out.push(`${x.isNew ? '[신규] ' : ''}${complaintTier(x)} · ${x.brand} ${x.model} · 연식 ${x.years} · 신고 ${x.complaints}건${harm ? ` · ${harm}` : ''} · 처음 본 날 ${String(x.firstSeen).slice(0, 10)}`);
+    out.push(`${x.isNew ? '[신규] ' : ''}${complaintTier(x)} · ${x.brand} ${x.model} · 연식 ${x.years} · 신고 ${x.complaints}건${x.duplicates ? `(같은 글 거듭 낸 ${x.duplicates}건은 한 건으로)` : ''}${harm ? ` · ${harm}` : ''} · 처음 본 날 ${String(x.firstSeen).slice(0, 10)}`);
     out.push(`   부품별: ${(x.parts ?? []).map((p) => `${p.component} ${p.recent}건(평소 28일 ${p.baselinePer28})`).join(', ')}`
       + (complaintCatchallOnly(x) && x.tier !== 'C' ? " — '모름·기타' 칸만 튐(서로 다른 불만이 섞이는 칸이라 참고 C)" : ''));
     if ((x.recentRecalls ?? []).length) {
