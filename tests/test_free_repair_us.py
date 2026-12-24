@@ -218,7 +218,12 @@ class Link(unittest.TestCase):
         self.assertEqual([p for p, _, _ in u.domestic_parts(wpc)], ["무선충전"])
         # 원인 대목이 없으면 제어기만
         ecu = item("5004", "[현대] 아반떼 N - 엔진제어장치(ECU) 관련 무상수리", "아반떼 N", "2021-01-06 ~ 2026-10-30", "가변배기 밸브 제어 조건 설정 문제로 배기소음 기준 초과 가능성")
-        self.assertEqual([p for p, _, _ in u.domestic_parts(ecu)], ["ECU"])
+        self.assertEqual([p for p, _, _ in u.domestic_parts(ecu)], ["ECU", "가변 배기"])     # 12-24: '문제로'로 끝나는 원인 대목도
+        bare = item("5005", "[현대] 아반떼 - 엔진제어장치(ECU) 관련 무상수리", "아반떼", "2021-01-06 ~ 2026-10-30", "시동 지연 가능성")
+        self.assertEqual([p for p, _, _ in u.domestic_parts(bare)], ["ECU"])                # 원인 대목이 없으면 제어기만
+        exhaust = {"NHTSACampaignNumber": "26V500000", "Component": "EXHAUST SYSTEM", "ReportReceivedDate": "01/02/2026",
+                   "Summary": "The variable exhaust valve actuator may fail, increasing exhaust noise.", "Model": "ELANTRA", "ModelYear": "2024"}
+        self.assertEqual([m["parts"] for m in u.match_rows([exhaust], u.domestic_parts(ecu))], [["가변 배기"]])
         self.assertGreaterEqual(u.PARTS_VERSION, 6)   # 낱말이 바뀐 공지(4916)는 한 번 다시 본다
 
     def test_rebranded_notice_is_linked_again_once_12_01(self):
