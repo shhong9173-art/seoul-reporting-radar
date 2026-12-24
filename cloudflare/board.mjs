@@ -112,7 +112,7 @@ function convHtml(d) {
     const { rows, more } = convergenceRows(g);
     return `<article class="rb-card rb-conv"><h3>${g.fresh ? '<span class="rb-pv pnew">새 항목</span> ' : ''}${esc(g.company)} · ${esc(g.place)} <span class="rb-muted">감시 ${g.watches.length}곳이 가리킴</span></h3>
 <p class="rb-muted rb-small">${esc(g.watches.join(' · '))}${d.coveredGroup(g) ? ' — 새 신호는 모두 관련 보도 있음(같은 사건인지 열어 볼 것)' : ''}</p>
-<ul class="rb-convrows">${rows.map((x) => `<li>${x.background ? '<span class="rb-tag bg">배경</span>' : `<span class="rb-tag t${esc(x.tier)}">${esc(x.tier)}</span>${d.pressOf(x) ? `<span class="rb-pv ${PRESS[d.pressOf(x)] ?? 'punk'}">${esc(d.pressOf(x))}</span>` : ''}`}<span class="rb-date">${esc(when(x.date))}</span> ${esc(x.watch)}: ${esc(clipAt(x.fact, 140))}${safeUrl(x.url) ? ` ${link(x.url, '원문', 'rb-plain')}` : ''}</li>`).join('')}</ul>
+<ul class="rb-convrows">${rows.map((x) => `<li>${x.background ? '<span class="rb-tag bg">배경</span>' : `<span class="rb-tag t${esc(x.tier)}">${esc(x.tier)}</span>${d.pressOf(x) ? `<span class="rb-pv ${PRESS[d.pressOf(x)] ?? 'punk'}">${esc(d.pressOf(x))}</span>` : ''}`}<span class="rb-date">${esc(when(x.date))}</span> ${esc(x.watch)}: ${esc(clipAt(x.fact, 140, x.company))}${safeUrl(x.url) ? ` ${link(x.url, '원문', 'rb-plain')}` : ''}</li>`).join('')}</ul>
 ${more ? `<p class="rb-muted rb-small">같은 묶음 ${more}줄 더</p>` : ''}</article>`;
   }).join('\n');
   return `<section><h2 class="rb-hX">겹친 신호 <span class="rb-count">${d.conv.length}곳</span></h2>

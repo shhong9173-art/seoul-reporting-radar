@@ -864,8 +864,19 @@ export function usRecallHint(x, why) {
 // 정정사유를 큰 변경 옆에 붙인다 — 날짜가 크게 당겨진 이유가 '취득완료'인지 '계약 해지'인지 줄에서 바로 보이게
 // (10-31 운영: 금호타이어 함평 부지 취득 정정 '취득예정일자 -36개월'은 사유가 '취득완료(취득가액 및 취득일자 확정)에 따른 정정')
 // 한 줄 요약용: 낱말 중간에서 자르지 않고 ' · ' 구분에서 자른다(10-31 운영: '… · 취득물건구분 토지 및 건물 · 취 · id …')
-export function clipAt(text, n) {
-  const s = String(text ?? '');
+// 12-24: 회의록 대목('… 고려아연 대목 「…위원 그러니까 … 」')은 이름이 대목 한가운데(앞 150자 뒤)라 한 줄로 자르면 이름이 빠졌다
+// (겹친 신호 묶음: 울주군의회 고려아연 줄이 「…온산 쪽은 예전부터 그런 악취가 많았는데 …」에서 끝남) — name을 주면 대목을 이름 조금 앞에서 연다
+export function clipAt(text, n, name) {
+  let s = String(text ?? '');
+  if (s.length <= n) return s;
+  const open = s.indexOf('대목 「');
+  const hit = name && open >= 0 ? s.indexOf(name, open) : -1;
+  if (hit > 0 && hit + name.length > n - 10) {
+    const lead = Math.max(0, Math.min(30, n - open - name.length - 12));   // 한 줄 안에 이름이 들게 — 짧은 줄은 이름 바로 앞에서
+    const near = s.indexOf(' ', Math.max(open + 4, hit - lead));
+    const from = near >= 0 && near < hit ? near : s.lastIndexOf(' ', hit - 1);
+    if (from > open + 4 && from < hit) s = `${s.slice(0, open + 4)}…${s.slice(from + 1)}`;
+  }
   if (s.length <= n) return s;
   const cut = s.slice(0, n);
   const at = cut.lastIndexOf(' · ');
@@ -4131,7 +4142,7 @@ export async function radarTodayText(ctx, args) {
       const brief = !g.fresh && !args?.company;
       const rows = brief ? all.filter((x) => !x.background).slice(0, 1) : all;
       const folded = all.length - rows.length + (brief ? more : 0);
-      for (const x of rows) out.push(`   ${x.background ? '(배경) ' : `${x.tier} · ${pressOf(x) ? `[${pressOf(x)}] ` : ''}`}${x.date ? `${String(x.date).length > 10 ? kstStamp(x.date) : x.date} · ` : ''}${x.watch}: ${clipAt(x.fact, 110)} · id ${x.id}${x.idMore ? ` 외 ${x.idMore}` : ''}`);
+      for (const x of rows) out.push(`   ${x.background ? '(배경) ' : `${x.tier} · ${pressOf(x) ? `[${pressOf(x)}] ` : ''}`}${x.date ? `${String(x.date).length > 10 ? kstStamp(x.date) : x.date} · ` : ''}${x.watch}: ${clipAt(x.fact, 110, x.company)} · id ${x.id}${x.idMore ? ` 외 ${x.idMore}` : ''}`);
       if (brief && folded) out.push(`   … 새 항목 없는 지난 신호 — ${folded}줄 접음(company=${g.company}${roJosa(g.company)} 펼치기)`);
       else if (more) out.push(`   … 같은 묶음 ${more}줄 더`);
     }
@@ -4193,7 +4204,7 @@ export async function radarTodayText(ctx, args) {
         continue;
       }
       const v = checked.get(String(x.id))?.verdict;
-      const line = `- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''} · ${clipAt(x.fact, 70)}${v ? ` · 〔${v}〕` : ''} · id ${x.id}`;
+      const line = `- ${when}${x.watch}${x.company ? ` · ${x.company}` : ''} · ${clipAt(x.fact, 70, x.company)}${v ? ` · 〔${v}〕` : ''} · id ${x.id}`;
       // 한 줄로도 넘치면(뒤 구역 몫 3,000자는 남긴다) 거기서 멈추고 남은 수만 적는다
       if (used + line.length + 1 > MAX_TEXT - 3000) { cut += 1; continue; }
       add(line);
