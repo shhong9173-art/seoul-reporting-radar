@@ -3279,6 +3279,11 @@ export function notYetChecked(x, pressAt) {
   return Number.isFinite(t) && t > p;
 }
 
+// 대조 기록의 낱말(terms)과 지금 항목의 대조 낱말이 다른가(같은 id의 내용이 바뀜, 12-24) — 둘 다 있을 때만 견준다
+export function pressTermsMoved(r, check) {
+  const list = (v) => JSON.stringify([...new Set((Array.isArray(v) ? v : []).map(String))].sort());
+  return Boolean(r && check && Array.isArray(check.terms) && Array.isArray(r.terms) && list(check.terms) !== list(r.terms));
+}
 export function pressLines(r, stamp, docAt, fact = '', itemDate = '', check = null) {
   if (!r) return [];
   const at = Date.parse(r.checkedAt ?? '');
@@ -3306,7 +3311,7 @@ export function pressLines(r, stamp, docAt, fact = '', itemDate = '', check = nu
   // 12-24 13:46 화면: HD현대일렉트릭 3분기 소송 줄(id rptnote:…:suit, 13:14 다시 잡힘 — 지금 대조 낱말 '소송')에 12:50 대조의
   // '"HD현대일렉트릭 분할", "HD현대일렉트릭 분할 유상증자"로 못 찾음'이 지금 판정처럼 붙었다 — 같은 id의 앞 내용 낱말이다.
   // 대조 낱말(terms)이 지난 대조와 다르면 그 판정은 바뀌기 전 내용 것이라고 적는다(질의가 바뀌면 다음 대조가 먼저 다시 본다 — radar_press_check.same_rule)
-  const termsMoved = Boolean(check && Array.isArray(check.terms) && Array.isArray(r.terms) && list(check.terms) !== list(r.terms));
+  const termsMoved = pressTermsMoved(r, check);
   const termsWhy = termsMoved ? `대조 낱말 ${r.terms.join('·') || '없음'} → ${check.terms.join('·')}` : '';
   const moved = sinceMoved || mustMoved || termsMoved;
   const movedWhy = `대조 규칙이 그 뒤 바뀜(${sinceMoved ? `검색 시작 ${r.since} → ${wantSince}` : mustMoved ? '필수 낱말' : termsWhy}) — 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄`;
@@ -4237,13 +4242,16 @@ export async function radarTodayText(ctx, args) {
     if (press && !press.broken && rows.length) {
       // 12-13: 단독 후보 심사 줄은 자동 대조(radar-check) 대상이 아니고 심사 자체의 보도 대조 결과를 갖는다 — 그 결과도 센다
       // (12-13 00:23 화면: A 머리 '미보도 후보 0'인데 아래 단독 후보 심사 3줄이 모두 「보도 대조 '미보도 후보'」)
-      const n = (v) => rows.filter((x) => (checked.get(String(x.id))?.verdict ?? (x.watch === WATCHES[0].label ? x.verdict : undefined)) === v).length;
+      // 12-24: 내용이 바뀌어 대조 낱말이 달라진 줄(HD현대일렉트릭 소송 — 분할·유상증자 → 소송)은 앞 판정으로 세지 않고 '대조 전'으로 센다
+      const movedRow = (x) => x.watch !== WATCHES[0].label && pressTermsMoved(checked.get(String(x.id)), x.check);
+      const n = (v) => rows.filter((x) => !movedRow(x) && (checked.get(String(x.id))?.verdict ?? (x.watch === WATCHES[0].label ? x.verdict : undefined)) === v).length;
       // 12-24 12:49 화면: 12:20에 잡힌 롯데케미칼 여수1공장 굴뚝 B(대조 낱말 있음)가 08:50 대조 뒤라 '대조 안 함 1'로 셌다 — 12:50 대조가 볼
       // 항목이다. 마지막 대조 뒤 잡힌 항목은 '대조 전'으로 따로 센다(대조 낱말이 없거나 그 앞에 잡혔는데 빠진 것만 '대조 안 함')
       const unchecked = rows.filter((x) => x.watch !== WATCHES[0].label && !checked.has(String(x.id)));
-      const early = unchecked.filter((x) => notYetChecked(x, press.generatedAt)).length;
-      const none = unchecked.length - early;
-      add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')}${early ? ` · 대조 전 ${early}(그 뒤 잡힘 — 다음 자동 대조에)` : ''} · 대조 안 함 ${none} — 미보도 후보부터)`);
+      const late = unchecked.filter((x) => notYetChecked(x, press.generatedAt)).length, changed = rows.filter(movedRow).length;
+      const early = late + changed;
+      const none = unchecked.length - late;
+      add(`(보도 대조 자동 ${kstStamp(press.generatedAt)}: 미보도 후보 ${n('미보도 후보')} · 관련 보도 있음 ${n('관련 보도 있음') + n('같은 수치 선행')} · 미확인 ${n('미확인')}${early ? ` · 대조 전 ${early}(그 뒤 ${late && changed ? '잡히거나 내용이 바뀜' : changed ? '내용이 바뀜' : '잡힘'} — 다음 자동 대조에)` : ''} · 대조 안 함 ${none} — 미보도 후보부터)`);
     }
     for (const x of rows.slice(0, limit)) {
       const when = x.date ? `${String(x.date).length > 10 ? kstStamp(x.date) : x.date} · ` : '';

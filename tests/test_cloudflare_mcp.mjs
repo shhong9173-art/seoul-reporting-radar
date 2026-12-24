@@ -2772,6 +2772,27 @@ test('radar_today 12-24: 마지막 자동 대조 뒤 잡힌 항목은 \'대조 �
   assert.equal(notYetChecked({ date: '2026-12-24T03:20:00Z' }, '2026-12-23T23:50:00Z'), false);
 });
 
+test('radar_today 12-24: 내용이 바뀌어 대조 낱말이 달라진 줄은 머리에서 앞 판정으로 세지 않고 \'대조 전\'으로 센다', async () => {
+  const env = PRIVATE().env;
+  const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const day = (h) => new Date(Date.now() - h * 3600000 + 9 * 3600000).toISOString().slice(0, 10);
+  const post = (name, doc) => worker.fetch(new Request(ORIGIN + `/ingest/${name}`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {});
+  const title = '무역위, 중국산 폴리염화비닐 서스펜션 수지 덤핑조사 예비판정';
+  assert.equal((await post('trade-remedy', { schema: 'trade_remedy/v1', generatedAt: iso(1), checks: [], quotas: [], federalRegister: [], events: [
+    { id: 'ktc:news:00002305', pageId: 'ktc', ktcKind: 'news', tier: 'B', company: '한화솔루션', label: '무역위 보도자료', detectedAt: iso(5), url: 'https://www.ktc.go.kr/boardView.do?bbs_id=00002305',
+      text: `${title} (등록 ${day(5)}) · 첨부(PDF)의 신청인 — 중국산 폴리염화비닐 서스펜션 수지: 한화솔루션` }] })).status, 200);
+  // 같은 id를 앞서 다른 낱말(소송)로 대조한 기록 — HD현대일렉트릭 소송 줄(12-24 13:46 화면)과 같은 꼴
+  assert.equal((await post('radar-check', { schema: 'radar_check/v1', generatedAt: iso(4), items: [
+    { id: 'ktc:news:00002305', verdict: '미보도 후보', checkedAt: iso(4), queries: ['한화솔루션 소송'], since: day(6), terms: ['소송'], channels: { naver: { status: 'ok' } } }] })).status, 200);
+  const today = (await call('radar_today', {}, { path: `/mcp/${TOKEN}`, env })).text;
+  assert.match(today, /미보도 후보 0 · 관련 보도 있음 0 · 미확인 0 · 대조 전 1\(그 뒤 내용이 바뀜 — 다음 자동 대조에\) · 대조 안 함 0 — 미보도 후보부터/);
+  assert.match(today, /대조 낱말 소송 → /);
+  const { pressTermsMoved } = await import('../cloudflare/digest.mjs');
+  assert.equal(pressTermsMoved({ terms: ['유상증자', '분할'] }, { terms: ['분할', '유상증자'] }), false);   // 순서만 다름
+  assert.equal(pressTermsMoved({ verdict: '미보도 후보' }, { terms: ['소송'] }), false);                   // 옛 기록에 낱말 없음 → 모름
+  assert.equal(pressTermsMoved({ terms: ['분할'] }, { terms: ['소송'] }), true);
+});
+
 test('radar_today 12-24: 같은 미국 관보 문서의 심사 단서 줄은 무역구제 줄 하나로 접는다(등급은 높은 쪽)', async () => {
   const env = PRIVATE().env;
   const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
