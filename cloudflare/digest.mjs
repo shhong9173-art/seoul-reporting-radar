@@ -3303,9 +3303,15 @@ export function pressLines(r, stamp, docAt, fact = '', itemDate = '', check = nu
   const wantSince = Number.isFinite(leadT) ? new Date(leadT).toISOString().slice(0, 10) : '';
   const sinceMoved = Boolean(wantSince && !check.after && r.since && wantSince !== r.since);   // after가 있으면 대조는 after부터(radar_press_check)
   const mustMoved = Boolean(check && Array.isArray(r.must) && list(check.must) !== list(r.must));
-  const moved = sinceMoved || mustMoved;
-  const movedWhy = `대조 규칙이 그 뒤 바뀜(${sinceMoved ? `검색 시작 ${r.since} → ${wantSince}` : '필수 낱말'}) — 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄`;
-  const stale = old && !r.recheck && !r.late ? ` · 그 뒤 대조에서는 다시 안 봄(${moved ? movedWhy : staleWhy}) — 질의·판정은 ${own} 것` : '';
+  // 12-24 13:46 화면: HD현대일렉트릭 3분기 소송 줄(id rptnote:…:suit, 13:14 다시 잡힘 — 지금 대조 낱말 '소송')에 12:50 대조의
+  // '"HD현대일렉트릭 분할", "HD현대일렉트릭 분할 유상증자"로 못 찾음'이 지금 판정처럼 붙었다 — 같은 id의 앞 내용 낱말이다.
+  // 대조 낱말(terms)이 지난 대조와 다르면 그 판정은 바뀌기 전 내용 것이라고 적는다(질의가 바뀌면 다음 대조가 먼저 다시 본다 — radar_press_check.same_rule)
+  const termsMoved = Boolean(check && Array.isArray(check.terms) && Array.isArray(r.terms) && list(check.terms) !== list(r.terms));
+  const termsWhy = termsMoved ? `대조 낱말 ${r.terms.join('·') || '없음'} → ${check.terms.join('·')}` : '';
+  const moved = sinceMoved || mustMoved || termsMoved;
+  const movedWhy = `대조 규칙이 그 뒤 바뀜(${sinceMoved ? `검색 시작 ${r.since} → ${wantSince}` : mustMoved ? '필수 낱말' : termsWhy}) — 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄`;
+  const stale = old && !r.recheck && !r.late ? ` · 그 뒤 대조에서는 다시 안 봄(${moved ? movedWhy : staleWhy}) — 질의·판정은 ${own} 것`
+    : termsMoved ? ` · 그 뒤 항목 내용이 바뀌어 대조 낱말이 달라짐(${termsWhy}) — 위 질의·판정은 바뀌기 전 내용 것, 다음 대조 실행(평일 08:50·12:50·18:50·주말 21:00)에 먼저 다시 봄` : '';
   const failed = Object.entries(r.channels ?? {}).filter(([, v]) => v.status !== 'ok' && v.status !== 'off').map(([k, v]) => `${k} ${v.status}${v.error ? `(${v.error})` : ''}`);
   const qs = (r.queries ?? []).map((q) => `"${q}"`).join(', ');
   const tail = r.verdict === '미보도 후보' ? ` — ${qs}로 ${r.since} 이후 관련 기사 못 찾음(검색 범위 결과, 단독 판정 아님)`
