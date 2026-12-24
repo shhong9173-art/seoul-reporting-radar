@@ -44,8 +44,11 @@ function markOldSites(text) {
   });
   return n ? out.replace(/(이름이 든 새 공사 \d+건\(\d{4}-\d{2} 자료)\)/, `$1, 그중 ${n}건은 첫 현장 적용이 1년 넘은 현장)`) : out;
 }
+// 12-24 운영: 국민연금 사업장 이름의 전각 괄호가 그대로 보였다('엘에스전선（주）(경기도 안양시 동안구)') — 보이는 글에서만 반각으로.
+// 저장한 이름은 그대로 둔다(국민연금 API를 그 이름으로 다시 찾는다)
+export const halfParens = (v) => String(v ?? '').replace(/（/g, '(').replace(/）/g, ')');
 export function workforceEventText(e) {
-  const text = String(e.text ?? '')
+  const text = halfParens(e.text)
     .replace(/적용일 미확인(, | · )가입자 \?명/g, '상세 못 읽음$1적용일·가입자 수 미확인')
     .replace(/가입자 \?명/g, '가입자 수 미확인');
   return /^새 공사 현장/.test(String(e.kind ?? '')) ? markOldSites(text) : text;
@@ -3254,7 +3257,7 @@ export async function workforceSection(ctx, q, days, limit) {
   out.push(`- 자사 사업장 ${rows.length}곳(지난달 비교 가능 ${rows.filter((r) => r.d != null).length}곳 · 1년 전 비교 가능 ${rows.filter((r) => r.ypct != null).length}곳) — 지난달 대비 줄어든 사람 수 순`);
   for (const r of rows.slice(0, limit)) {
     const h = r.s.history?.[m] ?? {};
-    out.push(`  ${r.s.company} · ${r.s.name}${r.s.status === '2' ? ' · 탈퇴' : ''} · 가입자 ${fmt(r.cur)}명`
+    out.push(`  ${r.s.company} · ${halfParens(r.s.name)}${r.s.status === '2' ? ' · 탈퇴' : ''} · 가입자 ${fmt(r.cur)}명`
       + `${r.d != null ? ` (지난달 ${r.d >= 0 ? '+' : ''}${fmt(r.d)}, ${r.pct >= 0 ? '+' : ''}${r.pct.toFixed(1)}%)` : ' (지난달 미수집)'}`
       + `${r.ypct != null ? ` · 1년 전 ${fmt(r.year)}명 대비 ${r.ypct >= 0 ? '+' : ''}${r.ypct.toFixed(1)}%` : ''}`
       + `${h.acq != null ? ` · 그달 취득 ${h.acq}·상실 ${h.loss}` : ''}${flowGap(h, r.d)} · ${months(r.s)}개월 보관`);
