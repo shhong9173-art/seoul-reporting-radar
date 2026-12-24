@@ -3203,6 +3203,25 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
     push(['A', 'B'].includes(e.tier) ? e.tier : 'C', W['leadership-watch'], { kind: e.replaces ? '경영진 교체' : LDR[e.kind] ?? '경영진 페이지 변화', id: e.id, date: e.detectedAt,
       company: e.company, fact: e.text + side, url: e.url, check: press.length ? hint(press[0], terms, [], [], [], either, press.slice(1)) : undefined });
   }
+  // 12-24 운영: 같은 미국 관보 문서가 단독 후보 심사 단서 줄과 무역구제 줄로 두 번 떴다(현대제철 fr:2026-26088 Van-Type 상계관세 최종 — A 두 줄,
+  // fr:2026-26207 일반강관 연례재심 예비 — 심사 단서 A '미보도 후보' · 무역구제 B 세율 표·'관련 보도 있음'). 관보 문서 번호가 같으면 무역구제 줄
+  // 하나로 접는다(세율·다음 절차·보도 대조가 붙은 줄). 등급은 둘 중 높은 쪽(12-24 자회사·지주 공시 묶음과 같이), 단서 id는 aka로 남겨 판정·알림이 이어지게
+  const frNo = (x) => (/^fr:(\d{4}-\d{5})$/.exec(String(x.id ?? '')) ?? /federalregister\.gov\/(?:documents\/\d{4}\/\d{2}\/\d{2}|public-inspection|d)\/(\d{4}-\d{5})(?:\/|$)/.exec(String(x.url ?? '')) ?? [])[1];
+  const tradeFr = new Map();
+  for (const x of items) if (x.watch === W['trade-remedy'].label && frNo(x)) tradeFr.set(frNo(x), x);
+  const dropFr = new Set();
+  if (tradeFr.size) {
+    const RANK = { A: 0, B: 1, C: 2 };
+    for (const x of items) {
+      const lead = x.watch === W['scoop-screen'].label && frNo(x) && tradeFr.get(frNo(x));
+      if (!lead) continue;
+      dropFr.add(x);
+      lead.aka = [...(lead.aka ?? []), x.id, ...(x.aka ?? [])];
+      if ((RANK[x.tier] ?? 9) < (RANK[lead.tier] ?? 9)) lead.tier = x.tier;
+      lead.fact += ` · 같은 관보 문서가 단독 후보 심사 단서로도 잡힘(${x.verdict ? `심사 보도 대조 '${x.verdict}' · ` : ''}한 줄로 묶음, 단서는 scoop_screen ${x.id})`;
+    }
+  }
+  if (dropFr.size) items.splice(0, items.length, ...items.filter((x) => !dropFr.has(x)));
   return items;
 }
 
@@ -3343,8 +3362,11 @@ export async function itemIndex(ctx) {
   for (const x of collect(docs, 0, '', { all: true })) {
     if (!x.id || index.has(x.id)) continue;
     const head = String(x.fact ?? '').split(' — ')[0];  // the headline, without the digest's notes
-    index.set(String(x.id), { watch: x.watch, kind: x.kind ?? '', tier: x.tier, flag: x.flag ?? '',
-      title: `${x.company && !head.startsWith(x.company) ? `${x.company} · ` : ''}${head}`.slice(0, 120) });
+    const row = { watch: x.watch, kind: x.kind ?? '', tier: x.tier, flag: x.flag ?? '',
+      title: `${x.company && !head.startsWith(x.company) ? `${x.company} · ` : ''}${head}`.slice(0, 120) };
+    index.set(String(x.id), row);
+    // 12-24: 한 줄로 묶인 줄(관보 심사 단서·자회사·지주 공시·상표)의 id도 묶은 줄로 찾게 한다 — 그 id로 남은 판정이 제목을 잃지 않게
+    for (const a of x.aka ?? []) if (!index.has(String(a))) index.set(String(a), row);
   }
   return index;
 }
