@@ -126,6 +126,9 @@ const staged = (r) => STAGED.has(r.type.key) || r.x.watch === W.remedy;
 // '옛 사건일 수 있음(임원 명단·정기보고서류)' 경고가 나오고 같은 유형 안에서 뒤로 밀렸다. 결함 조사는 단계가 있는 사건(청원 검토 DP → 예비 평가 PE →
 // 공학 분석 EA → 리콜)이고, 앞선 기사는 같은 브랜드의 다른 리콜·조사이거나 같은 결함의 앞 단계일 때가 많다 — 리콜과 같이 다룬다
 export const odiCase = (x) => /^odi:[A-Z]{2}\d{5}$/.test(String(x?.id ?? ''));
+// 12-24: 거래소 수시 공시(인도 NSE)는 이사회·안건 결과를 바로 낸다 — '임원 명단·정기보고서류 옛 사건' 문구가 안 맞는다
+// (12-24 운영: Hyundai Motor India CFO 사임(이사회 12-23) 줄에 12-18 「현대차, 포르쉐 출신 잉고 알버스 유럽 R&D 수장 영입」이 앞선 기사로 붙어 옛 사건 경고가 떴다)
+export const exchangeCase = (x) => /^nse:/.test(String(x?.id ?? ''));
 const oldCase = (r) => Boolean(r.before) && !staged(r) && !sameRecallKey(r.x) && !odiCase(r.x);
 export const LEAD_TYPE = { key: 'lead', strength: 'weak', label: '취재 단서(단독 추천 안 함)', why: '11-18 기자 결정 — 최근 30일 판정 85건 중 씀 1·킬 80(킬 59건이 정기보고서 숨은 대목·굴뚝·임원 명단)' };
 
@@ -323,6 +326,7 @@ export async function scoopDesk(ctx, args) {
     if (r.before && staged(r)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 진행 중인 무역구제·소송은 앞선 단계(신청·개시·예비·의견서) 기사일 수 있음. 이번 단계(판정·부과 결정·항소 등)가 그 기사에 이미 있는지 열어 볼 것`);
     else if (r.before && sameRecallKey(x)) out.push(`   ⚠ 항목 날짜 전 리콜 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 같은 브랜드의 다른 리콜일 때가 많다. 차종·대상 대수·부품이 이 리콜과 같은지 열어 볼 것`);
     else if (r.before && odiCase(x)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 같은 브랜드의 다른 리콜·조사이거나 같은 결함의 앞 단계(소비자 신고·청원·리콜) 기사일 수 있음. 차종·연식·부품이 이 조사와 같은지 열어 볼 것`);
+    else if (r.before && exchangeCase(x)) out.push(`   ⚠ 항목 날짜 전 기사가 있다(${r.before.date ?? '?'} 「${clipAt(r.before.title ?? '', 50)}」) — 같은 회사의 다른 인사·안건 기사이거나, 앞서 알린 일의 후속 공시일 수 있음. 그 기사가 이 공시의 사람·안건과 같은지 열어 볼 것`);
     else if (r.before) out.push('   ⚠ 항목 날짜 전 기사가 있다 — 문서가 늦게 나온 옛 사건일 수 있음(임원 명단·정기보고서류). 그 기사부터 열어 볼 것');
     out.push(`   ${x.url ? `원문: ${x.url} · ` : ''}자세히: ${x.tool} · id ${x.id}${ledgerMark(x)}${x.alert ? ` 〔즉시 알림 대상: ${x.alert}〕` : ''}`);
     if (r.same?.length) {
