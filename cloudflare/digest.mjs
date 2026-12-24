@@ -2483,6 +2483,14 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       check: name ? hint(e.company, [name, '인사'], [], [name]) : hint(e.company, ['인사', '감원']) });
   }
 
+  // 12-24 화면: HD현대일렉트릭 소송 2줄 중 1줄이 '〔앞 보고서에도 있던 건 · 바뀐 줄〕'(한전 상대 소송의 기일 추가)인데 머리가
+  // '앞 보고서에 없던 소송 2줄'이었다 — 있던 건의 바뀐 줄은 따로 센다
+  const noteHead = (kind, lines) => {
+    const changed = lines.filter((l) => String(l).startsWith('〔앞 보고서에도 있던 건')).length, fresh = lines.length - changed;
+    if (!changed) return `앞 보고서에 없던 ${kind} ${lines.length}줄`;
+    if (!fresh) return `앞 보고서에도 있던 ${kind} 건의 바뀐 줄 ${changed}줄`;
+    return `앞 보고서와 달라진 ${kind} ${lines.length}줄(새 줄 ${fresh} · 있던 건의 바뀐 줄 ${changed})`;
+  };
   // 정기보고서 숨은 대목(kr-report-notes, 11-15): 앞 보고서에 없던 제재·소송·연결 범위 줄. 전부 B. 대조 낱말은 새 줄에 적힌 제재 종류·기관 낱말(없으면 대목 이름).
   // 12-02 기자 결정: 매각예정·중단영업·보고기간 후 사건·작성기준일 이후 주요사항의 매각·철수 줄은 취재 단서 표시를 떼고 문서 알림(noteAlertable·docAlert)
   // late(감시 첫 실행·접수 이틀 뒤에 읽음)와 noteLines(새 줄 수)는 문서 알림 판단에 쓴다(docAlert).
@@ -2509,7 +2517,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
           + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
           + ` (표 값 그대로 — 단위는 보고서 표 머리. 감액·정리 사유와 영향은 원문 주석·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`
           + `${(e.pairs ?? []).length ? ` · 짝: ${(e.pairs ?? []).slice(0, 2).map((p) => String(p).slice(0, 160)).join(' / ')}` : ''}`
-        : `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''}에 앞 보고서에 없던 ${e.kind} ${lines.length}줄${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
+        : `${e.company} ${e.period ?? ''} 보고서${filed ? `(접수 ${filed})` : ''}에 ${noteHead(e.kind, lines)}${more ? `(${more.replace(/^…\s*/, '')} 더)` : ''}: `
         + `${lines.slice(0, 2).map((l) => `「${l.slice(0, 220)}」`).join(' / ')}${lines.length > 2 ? ' …' : ''}`
         + ` (자동 비교 — 서식이 바뀌면 옛 줄이 새 줄로 보일 수 있고, 사건 자체는 앞서 보도됐을 수 있다. 시점·금액·사유는 원문·회사 확인${e.late ? ' · 접수 뒤 늦게 읽음' : ''})`,
       check: hint(e.company, words.length ? words : ({ 제재: ['제재'], 소송: ['소송'], '보고기간 후 사건': ['매각'], '작성기준일 이후 주요사항': ['매각'], '매각예정·중단영업': ['매각'],

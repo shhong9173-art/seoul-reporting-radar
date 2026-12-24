@@ -9927,7 +9927,9 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·
       ev('00126380', '롯데케미칼', 'after', '보고기간 후 사건', ['지배기업은 2026년 11월 2일 LOTTE Chemical Louisiana LLC에 Standby L/C USD 44백만을 제공하기로 하였습니다.',
         '지배기업은 2026년 11월 9일 LOTTE Chemical Louisiana LLC의 지분 40%를 기초자산으로 하는 주가수익스왑 계약의 계약조건을 재협의하였으며 동 계약의 만기일은 2029년 11월 8일입니다.']),
       ev('00106641', '한화솔루션', 'held', '매각예정·중단영업', ['연결실체는 미국 오펠라이카 공장의 운영 중단 결정에 따라 매각예정자산 처리하였습니다.']),
-      ev('00145880', 'LG화학', 'suit', '소송', ['〔앞 보고서에도 있던 건 · 바뀐 줄〕 소송 당사자: 원고: 갑 / 피고: LG화학 — 진행상황: … 2026. 9. 18. 1심 판결 선고(원고 일부 승소), 당사 항소'])] };
+      ev('00145880', 'LG화학', 'suit', '소송', ['〔앞 보고서에도 있던 건 · 바뀐 줄〕 소송 당사자: 원고: 갑 / 피고: LG화학 — 진행상황: … 2026. 9. 18. 1심 판결 선고(원고 일부 승소), 당사 항소']),
+      ev('00164742', '현대자동차', 'suit', '소송', ['〔처음 보는 건〕 소송 당사자: 원고: 을 / 피고: 현대자동차 ▸ 소송의 내용: 손해배상',
+        '〔앞 보고서에도 있던 건 · 바뀐 줄〕 소송 당사자: 원고: 병 / 피고: 현대자동차 — 진행상황: … 2026. 9. 2. 제2회 변론기일'])] };
   assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/kr-report-notes', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), env, {})).status, 200);
   const r = await call('radar_today', {}, opts);
   const b = r.text.split('[B · ')[1];
@@ -9942,6 +9944,10 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·
   assert.doesNotMatch(hs.find((x) => /소송 1줄/.test(x)), /즉시 알림 대상/);   // 늦게 읽은 것은 알림을 걸지 않는다
   assert.doesNotMatch(block('두산에너빌리티'), /즉시 알림 대상/);    // 연결 범위는 화면에만
   assert.doesNotMatch(block('롯데케미칼'), /즉시 알림 대상/);        // 기일만 더해진 진행 상황
+  // 12-24 화면(HD현대일렉트릭): 있던 건의 바뀐 줄을 '앞 보고서에 없던 소송'으로 셌다 — 따로 센다
+  assert.match(b, /롯데케미칼 2026년 3분기\(9-30 기준\) 보고서\(접수 11-16\)에 앞 보고서에도 있던 소송 건의 바뀐 줄 1줄: 「〔앞 보고서에도 있던 건/);
+  assert.match(b, /현대자동차 2026년 3분기\(9-30 기준\) 보고서\(접수 11-16\)에 앞 보고서와 달라진 소송 2줄\(새 줄 1 · 있던 건의 바뀐 줄 1\): 「〔처음 보는 건〕/);
+  assert.doesNotMatch(b, /앞 보고서에 없던 소송 1줄: 「〔앞 보고서에도 있던 건/);
   assert.match(hs.find((x) => /보고기간 후 사건 1줄/.test(x)), /Hanwha Cimarron LLC \(지분율 100%\)의 지분 전부를 HANWHA DEFENSE USA,INC\.에 매각하였습니다\(매각대금 58,962백만원\)/);
   // 12-02: 조선비즈 [단독] 한화솔루션 수소탱크 철수를 이 두 줄로 396시간 앞서 잡았다 — 문서 알림
   assert.match(hs.find((x) => /보고기간 후 사건 1줄/.test(x)), /〔즉시 알림 대상: 문서 알림 — 정기보고서 보고기간 후 사건\(앞 보고서에 없던 줄\)에 한화솔루션\(B여도 보냄 · 12-02 기자 결정\)〕/);
@@ -9964,7 +9970,7 @@ test('정기보고서 숨은 대목(kr-report-notes): radar_today B — 매각·
   for (const n of [{ ...sale, late: true }, { ...sale, noteRoutine: true }, { ...sale, noteLines: 6 }, { ...sale, noteLines: 0 }, { ...sale, tier: 'C' }]) assert.equal(docAlert(n, '미보도 후보'), null);
   assert.equal(docAlert(sale, '관련 보도 있음'), null);
   const k = await call('kr_signals', { section: 'report' }, opts);
-  assert.match(k.text, /\[정기보고서 숨은 대목 · 2026년 3분기\(9-30 기준\) 보고서 ← 앞 보고서 · 확인 [^\]]+ · 최근 45일\] 새 줄이 있는 대목 10건/);
+  assert.match(k.text, /\[정기보고서 숨은 대목 · 2026년 3분기\(9-30 기준\) 보고서 ← 앞 보고서 · 확인 [^\]]+ · 최근 45일\] 새 줄이 있는 대목 11건/);
   assert.match(k.text, /원천: OpenDART 정기보고서 원문 · 읽음 2\/39곳 · 미제출 1곳\(기아\) — 0건이 아니라 아직 안 냄 · 원문 대기 1곳\(LG화학\) — 다음 실행/);
   assert.match(k.text, /범위: 이번 보고서가 대목을 생략한 곳\('작성기준에 따라 분기보고서에는 기재 생략' — 0건이 아니라 비교 못 함, 반기·사업보고서에서 본다\) 1곳: 금호타이어\(제재\)/);
   assert.match(k.text, /범위: 앞 보고서에 대목이 없거나 생략돼 이번에는 비교 못 한 곳\(이번 줄이 다음 비교의 기준\) 1곳: 현대제철\(소송\)/);
