@@ -697,8 +697,12 @@ def merge_clues(rows):
             who = row["title"].split(" · ", 2)[-1].strip() if row["title"].count(" · ") >= 2 else ""
             if who and f"보고자 {who}" not in old["note"]:
                 old["note"] = (f"보고자 {who} · " + old["note"]).strip(" ·")[:300]
-        if row["note"] and row["note"] not in old["note"]:
-            old["note"] = (old["note"] + " · " + row["note"]).strip(" ·")[:300]
+        # 12-24 radar_clues: 엘에스일렉트릭 20261223800475 메모에 '정정표: 계약금액(원) … → …'가 두 번 붙었다(DART 원장 줄과 계약 원장 줄이
+        # 같은 정정표를 적고, 계약 원장 줄에만 회사 설명이 더 있음) — 메모를 ' · ' 조각으로 보고 이미 있는 조각은 다시 붙이지 않는다
+        have = old["note"].split(" · ") if old["note"] else []
+        extra = [p for p in (row["note"].split(" · ") if row["note"] else []) if p and p not in have]
+        if extra:
+            old["note"] = (old["note"] + " · " + " · ".join(extra)).strip(" ·")[:300]
         if old["team"] == "그 외" and row["team"] != "그 외":
             old["team"] = row["team"]
     # 12-24 radar_clues: 엘에스일렉트릭 20261223800475 단서 제목이 '… — 변경 항목 대조 필요'로 남았는데 같은 줄 메모에 이미
