@@ -33,6 +33,9 @@ const ipcLabel = (code) => {
   return IPC[k] ? `${code}(${IPC[k]})` : code;
 };
 
+// 12-26: 한국 디자인 출원번호(30-YYYY-NNNNNNN) — 스크립트 epo_ops_watch.kr_application이 DOCDB KR…F를 30…으로 바꾼다
+export const isKrDesign = (app) => /^30\d{11}$/.test(String(app ?? ''));
+
 // 12-12: EPO 서지는 우선권 주장이 없는 출원도 제 출원(같은 관청·같은 출원일)을 우선권 칸에 적는다 — 그때는 '외국 출원 우선권'이 아니라
 // 그 관청에 처음 낸 출원이다(12-12 화면: 현대차·기아·GRZ TECH 「AUTOMATIC REGENERATION SETUP…」 EP 출원 2025-06-02, 우선권 EP…(2025-06-02))
 // 12-20: 재시도가 출입처 전부를 다시 물었을 때도 '나머지 회사는 직전 결과'라고 적혀(25곳 전부 나열), 남은 회사가 있는 것처럼 읽혔다
@@ -173,6 +176,8 @@ export async function patentsAbroad(ctx, args) {
     const krPct = group.find((g) => g.krPct)?.krPct;
     const pct = group.find((g) => g.pctPriority)?.pctPriority;
     if (kr) out.push(`   국내 공개: ${kr.publicationNumber ?? '?'}(${kr.publicationDate ?? '?'}, ${kr.status ?? '공개'}) · 출원 ${kr.applicationNumber} — 레이더 특허 감시(KIPRIS)에도 있음${kr.company ? `(${kr.company})` : ''}`);
+    // 12-26: 우선권이 한국 디자인 출원(30…, DOCDB KR…F)이면 레이더 특허 감시(특허·실용신안)에는 원래 없다 — 디자인 검색으로 안내
+    else if (krp && isKrDesign(krp)) out.push(`   국내 디자인 출원 우선권 ${krp} — 레이더 특허 감시(KIPRIS 특허·실용신안) 밖: KIPRIS 디자인에서 출원번호로 확인(디자인은 등록 전 공개되지 않을 수 있음)`);
     else if (krp) out.push(`   국내 우선권 출원 ${krp} — 레이더 KIPRIS 창(최근 약 35일 공개) 밖: 국내 미공개이거나 더 일찍 공개 — KIPRIS에서 출원번호로 확인`);
     else if (krPct) out.push(`   우선권 ${krPct} — 한국 특허청에 낸 국제출원(PCT)이 먼저(국내 출원 여부는 Espacenet 패밀리·KIPRIS에서)`);
     else if (pct) out.push(`   우선권 ${pct.join(', ')} — 국제사무국 등에 낸 국제출원(PCT)이 먼저 — 국내 출원 여부·먼저 낸 곳 미확인`);

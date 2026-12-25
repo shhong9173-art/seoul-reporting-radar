@@ -13,7 +13,7 @@ import { MAINT_KINDS, MAINT_RE, kstMD, maintFolded, maintenanceMemo, stackSiteKe
 export { MAINT_KINDS, MAINT_RE, maintFolded, maintenanceMemo, stackSiteKey };
 import { MAX_TEXT, beatName, clampInt, fetchJson, g2bAheadNote, hasQuery, kstSeenDay, partyLabel, safeEqual, subjectJosa, supplierBoxText, textResult, uniqueList } from './common.mjs';
 import { peerLines } from './radar_tools.mjs';
-import { ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
+import { isKrDesign, ownFilingNote, ownFilingOnly } from './patents_abroad.mjs';
 import { CAL_PATH, calendarLines, calendarRows } from './calendar.mjs';
 import { foreignAhead } from './ahead.mjs';
 import { OLD_EMPTY_SITE, fetchErrKo, fuelName, fuelUnit, fuelVal, koreaLead, localNoticeNo, mergeListingLines, oldEmptyBundle, workforceEventText, workforceEventTier } from './overseas.mjs';
@@ -3128,7 +3128,7 @@ function collect(docs, cut, cutDay, { all = false, now = Date.now(), maint = nul
       // 회사+'화재'만으로 '관련 보도 있음'이 됐다. 화재·로봇처럼 흔한 기술 낱말은 다른 사건 기사 제목에도 나온다(국내 공개 대조는 기술 낱말을 필수로 둔다)
       ...(bz && firm ? { check: hint(firm, [bz.word, '특허'], [], ['특허']) } : {}),
       fact: `${office[1]} 공개 ${kr?.title ? `「${kr.title}」(영문 「${f.title ?? '?'}」)` : `「${f.title ?? '제목 없음'}」`} (공개 ${f.date ?? '?'}, ${ids}${(f.ipc ?? []).length ? `, IPC ${f.ipc.slice(0, 2).join('·')}` : ''}`
-        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 우선권 출원 ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
+        + `${kr ? `, 국내 공개 ${kr.publicationNumber ?? kr.applicationNumber}(${kr.publicationDate ?? '?'})` : krp ? `, 국내 ${isKrDesign(krp) ? '디자인 출원 ' : ''}우선권${isKrDesign(krp) ? '' : ' 출원'} ${krp}` : krPct ? `, 우선권 한국 특허청 PCT ${krPct}` : pct ? `, 우선권 PCT ${pct[0]}(먼저 낸 곳 미확인)` : abroad && ownFilingOnly(group.find((g) => g.priorityAbroad)) ? `, ${ownFilingNote(group.find((g) => g.priorityAbroad))} — 국내 출원이 없을 수 있음` : abroad ? `, 외국 출원 우선권(${abroad.join('·')}) — 국내보다 해외 먼저일 수 있음` : pr[0] ? `, 우선권 ${pr[0].number}` : ''})`
         + `${nf ? ` · 처음 보는 기술 분야(이력 ${docs['epo-patents']?.ipcHistorySince ?? '?'}부터): ${nf} — 새 사업 단서일 뿐 진출 확정 아님` : ''}`
         + `${bz ? ` · 화제성 기술 '${bz.topic}' — 특허 공개만으로는 단독이 아님(적용·사업화 확인)` : ''}`,
       url: f.url } });
