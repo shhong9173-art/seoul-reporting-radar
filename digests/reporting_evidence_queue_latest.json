@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-25T17:50:29+09:00",
+  "generatedAt": "2026-12-26T01:27:10+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
     "officialEvents": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-25T16:09:08+09:00",
+      "generatedAt": "2026-12-25T17:50:32+09:00",
       "rows": 5,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
@@ -31,7 +31,7 @@
     },
     "metrics": {
       "status": "source_snapshot_checked",
-      "generatedAt": "2026-12-25T15:01:38+09:00",
+      "generatedAt": "2026-12-25T23:42:44+09:00",
       "rows": 42,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false
@@ -59,170 +59,35 @@
     }
   },
   "countsByEvidenceTier": {
-    "new_official_receipt_review": 5,
+    "new_official_receipt_review": 0,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
     "issuer_only_correction_unverified_original": 5,
-    "older_public_contract_reference": 3,
+    "older_public_contract_reference": 4,
     "unlinked_correction_text_followup": 3
   },
   "sourceDateWindow": {
-    "recentFrom": "2026-12-23",
-    "through": "2026-12-25"
+    "recentFrom": "2026-12-24",
+    "through": "2026-12-26"
   },
-  "checkedOfficialRecentCandidates": 5,
+  "checkedOfficialRecentCandidates": 0,
   "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 5,
-  "historicalResearchCount": 56,
+  "todayOnlyCount": 0,
+  "historicalResearchCount": 57,
   "unlinkedHistoryTextMatchCount": 3,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 61,
+  "totalRows": 57,
   "excluded": {
     "invalid_original_identity": 0,
-    "old_and_not_relevant": 0,
+    "old_and_not_relevant": 5,
     "unverified_correction": 0,
-    "same_receipt_merged": 2
+    "same_receipt_merged": 0
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
   "warning": "공식 발행일≠수집일, 투자 종료 예정월 변경≠실제 지연, 정정문 변경란≠원공시 대조, 보도 검색 0건≠미보도. 미수집/부분수집≠사건 0건.",
   "items": [
-    {
-      "id": "new_official_receipt_review:DART:20261223800588",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "두산에너빌리티",
-      "title": "두산에너빌리티 · 한동평대해상풍력 발전소 구매·시공 (PC) 계약 (공시 원문)",
-      "officialDocumentDate": "2026-12-23",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "공식 DART 원문 표 확인: 한동평대해상풍력 발전소 구매·시공 (PC) 계약 · 계약금액 619,500,000,000원 · 상대 한동평대해상풍력(주). 실제 외부 신규고객 수주·출하·매출 실현은 미확인.",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800588"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "동일 계약 보도 기사 전문·첫 공시 날짜 확인",
-        "공시 표상 계약상대·관계·금액·기간 확인",
-        "공개된 최종 고객 자료와 발행법인 구분",
-        "내부 공급망 변경·장래 매출은 추정하지 않음"
-      ],
-      "officialTableTermsRetrieved": true,
-      "verifiedOfficialTableFields": {
-        "contract_subject": "한동평대해상풍력 발전소 구매·시공 (PC) 계약",
-        "contract_amount": "619,500,000,000",
-        "counterparty": "한동평대해상풍력(주)",
-        "supply_region": "제주특별자치도 제주시 구좌읍 평대리 및 한동리 일대 공유수면",
-        "contract_start": "2026-12-22",
-        "contract_end": "2031-04-30"
-      },
-      "inGroupCounterpartyPerIssuerFiling": false,
-      "externalNewCustomerVerified": false,
-      "actualShipmentsVerified": false,
-      "pressIndexNoHitsIsNotNoCoverage": true,
-      "editorialPriority": "new_official_filing_manual_review"
-    },
-    {
-      "id": "new_official_receipt_review:DART:20261223000695",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "한화솔루션",
-      "title": "한화솔루션 · 정기·주요공시 · 주요사항보고서(자기주식처분결정)",
-      "officialDocumentDate": "2026-12-23",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223000695"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "공식 문서 본문에서 실제 계약·규제·금액·효력 범위 확인",
-        "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
-        "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
-      ]
-    },
-    {
-      "id": "new_official_receipt_review:DART:20261223800179",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "씨에스윈드",
-      "title": "씨에스윈드 · 공급계약 · 단일판매ㆍ공급계약체결(자율공시)",
-      "officialDocumentDate": "2026-12-23",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800179"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "공식 문서 본문에서 실제 계약·규제·금액·효력 범위 확인",
-        "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
-        "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
-      ]
-    },
-    {
-      "id": "new_official_receipt_review:DART:20261223800193",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "씨에스윈드",
-      "title": "씨에스윈드 · 공급계약 · 단일판매ㆍ공급계약체결",
-      "officialDocumentDate": "2026-12-23",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "공식 DART 공시 접수 확인. 계약 이행·실제 산업 영향 및 단독 여부 미확인",
-      "officialUrls": [
-        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800193"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "공식 문서 본문에서 실제 계약·규제·금액·효력 범위 확인",
-        "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
-        "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
-      ]
-    },
-    {
-      "id": "new_official_receipt_review:FOREIGN_NOTICE:US Federal Register:2026-26207",
-      "tier": "new_official_receipt_review",
-      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
-      "company": "현대제철",
-      "title": "Circular Welded Non-Alloy Steel Pipe From the Republic of Korea: Preliminary Results and Rescission, in Part, of Antidumping Duty Administrative Review; 2024-2025",
-      "officialDocumentDate": "2026-12-23",
-      "officialDateIsSourcePublicationNotScrape": true,
-      "evidenceSummary": "미국 연방고시/유럽 공고의 제목·요약에 출입처 법인명 명시(실제 적용·사업 영향 미확인)",
-      "officialUrls": [
-        "https://www.federalregister.gov/documents/2026/12/23/2026-26207/circular-welded-non-alloy-steel-pipe-from-the-republic-of-korea-preliminary-results-and-rescission"
-      ],
-      "pressFulltextReviewed": false,
-      "sameAngleCoverageVerified": false,
-      "companyImpactVerified": false,
-      "futurePlanVerified": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "nextChecks": [
-        "공식 문서 본문에서 실제 계약·규제·금액·효력 범위 확인",
-        "같은 사안의 기존 보도 전문 및 최초 공표 시각 확인",
-        "기업의 이미 발표한 실적·판매·공시 사실과 실제 영향 확인"
-      ]
-    },
     {
       "id": "verified_historical_investment_delta:20261116001028:변압기 철심공장",
       "tier": "verified_historical_investment_delta",
@@ -1466,6 +1331,30 @@
         "최초 원공시 번호·정정 이력의 같은 계약 여부",
         "원공시/직전 정정문의 계약조건 전후 실제 비교",
         "동일 사건 기존 기사 전문·기업 공개 답변 확인"
+      ]
+    },
+    {
+      "id": "older_public_contract_reference:DART:20261223800588",
+      "tier": "older_public_contract_reference",
+      "tierLabel": "이전 공식 계약 공시 참고자료",
+      "company": "두산에너빌리티",
+      "title": "두산에너빌리티 · 단일판매ㆍ공급계약체결",
+      "officialDocumentDate": "2026-12-23",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "이미 접수된 공식 계약 공시. 상세 상대방·계약금액·현지 출하·기업 영향과 기존 보도는 별도 확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261223800588"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "원 공시 계약 상대방·계약금액·기간 확인",
+        "기존 언론 기사와 같은 계약인지 기사 전문 검증",
+        "해당 기업의 공개 사업부 자료 중 실제 실적 반영 확인"
       ]
     },
     {
