@@ -1,6 +1,55 @@
 {
-  "scannedRecords": 154518,
+  "scannedRecords": 154521,
   "items": [
+    {
+      "actionNumber": "DP26017",
+      "make": "KIA",
+      "model": "SELTOS",
+      "modelYear": "2021",
+      "component": "POWER TRAIN:AUTOMATIC TRANSMISSION",
+      "manufacturer": "Kia America, Inc.",
+      "openedDate": "20261222",
+      "closedDate": "",
+      "recallCampaign": "",
+      "subject": "Intelligent Variable Transmission (IVT) Failure",
+      "summary": "The Office of Defects Investigation (ODI) received a petition on October 19, 2026, requesting a defect investigation into potential Intelligent Variable Transmission (IVT) failures related to model year 2021 Kia Seltos vehicles. The petition alleges, among other things, that the vehicles experienced loss or delay of motive power due to transmission failure. This defect petition is being opened to evaluate the issue and determine whether to grant or deny the petition. The petition can be reviewed at NHTSA.gov/recalls under NHTSA ID number 11772052.",
+      "coveredIssuerRelation": "기아",
+      "sourceUrl": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+      "sourceDataset": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
+      "recallLinked": false,
+      "longRunningOpenReferenceOnly": false,
+      "publicationDateForSourceChangeVerified": false,
+      "discoveryType": "official_us_investigation_opened",
+      "officialEventDate": "20261222",
+      "caution": "미국 NHTSA 조사 기록. 종결은 결함 없음 판정이 아니며 결함 확정·국내 판매 모델 동일성·국내 리콜/단독 아님",
+      "vehicles": [
+        {
+          "make": "KIA",
+          "model": "SELTOS",
+          "modelYear": "2021",
+          "manufacturer": "Kia America, Inc.",
+          "component": "POWER TRAIN:AUTOMATIC TRANSMISSION"
+        }
+      ],
+      "officialEventDates": [
+        {
+          "openedDate": "20261222",
+          "closedDate": ""
+        }
+      ],
+      "recallCampaigns": [],
+      "eventDateConflict": false,
+      "sourceFingerprintVersion": 1,
+      "sourceFingerprint": "c70f6b3024b1f399614a43b49aa2057bb7f0d9592e6c8df5bfed32a4f81784ab",
+      "firstSeenInRadar": "2026-12-25T14:50:20+09:00",
+      "observationState": "first_observed_in_this_radar",
+      "sourceContentChanged": null,
+      "changeComparisonStatus": "baseline_required",
+      "changeIsNewPublicationVerified": false,
+      "changeVerifiedFromTwoOfficialSnapshots": false,
+      "changeEvidenceIsNotNewPublicAnnouncement": true,
+      "substantiveChangeDetails": null
+    },
     {
       "actionNumber": "DP26013",
       "make": "HYUNDAI",
@@ -5443,7 +5492,7 @@
       "substantiveChangeDetails": null
     }
   ],
-  "generatedAt": "2026-12-23T14:54:16+09:00",
+  "generatedAt": "2026-12-25T14:50:20+09:00",
   "sourceUrl": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
   "scope": "US ODI formal opened investigations among matched marques, not recalls or complaint allegation totals",
   "lookbackDays": 100,
@@ -5451,7 +5500,7 @@
   "domesticModelApplicabilityVerified": false,
   "verifiedPublicationDateForSourceUpdates": false,
   "historicalOpenFirstSeenIsNotNewInvestigation": true,
-  "newlyObserved": 0,
+  "newlyObserved": 1,
   "changedObserved": 0,
   "longRunningOpenBackgroundCount": 13,
   "historicalOpenSubstantiveDeltaCount": 0,
