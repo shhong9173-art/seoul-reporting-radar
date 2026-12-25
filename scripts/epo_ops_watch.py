@@ -185,11 +185,15 @@ def priorities(bd):
     return out[:5]
 
 
-KR_APP = re.compile(r"(?:KR)?(10|20)?((?:19|20)\d{2})(\d{7})(U)?")
+KR_APP = re.compile(r"(?:KR)?(10|20|30)?((?:19|20)\d{2})(\d{7})([UF])?")
+# 출원 종류 꼬리(DOCDB): U 실용신안(20) · F 디자인(30). 12-26 운영: 현대차·기아 미국 디자인 특허(USD1161036S 「Front bumper for automobile」)의
+# 우선권 KR20250007762F(2025-03-04 한국 디자인 출원)를 한국 출원으로 못 읽어 '외국 출원 우선권(KR) — 해외에서 먼저 냈을 수 있음'으로 적었다(15건)
+KR_KIND_PREFIX = {"U": "20", "F": "30"}
 
 
 def kr_application(p):
-    """우선권 → 한국 출원번호 13자리(1020250055682) 또는 None. EPODOC KR20250055682·원문 10-2025-0055682 모두."""
+    """우선권 → 한국 출원번호 13자리(1020250055682) 또는 None. EPODOC KR20250055682·원문 10-2025-0055682 모두.
+    실용신안 KR…U → 20…, 디자인 KR…F → 30…(국내 디자인 출원 — 레이더 특허 감시(KIPRIS 특허·실용신안)에는 없다)."""
     if not isinstance(p, dict):
         return None
     num = re.sub(r"[^0-9A-Za-z]", "", str(p.get("number") or "")).upper()
@@ -199,7 +203,7 @@ def kr_application(p):
     m = KR_APP.fullmatch(num)
     if not m:
         return None
-    return f"{m.group(1) or ('20' if m.group(4) else '10')}{m.group(2)}{m.group(3)}"
+    return f"{m.group(1) or KR_KIND_PREFIX.get(m.group(4), '10')}{m.group(2)}{m.group(3)}"
 
 
 def _doc(e):

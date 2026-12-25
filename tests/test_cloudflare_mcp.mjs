@@ -2691,6 +2691,25 @@ test('patents_abroad 12-12: 우선권 칸이 제 출원뿐이면 외국 출원 �
   assert.match(r, /「US FIRST SEAT」[^\n]*외국 출원 우선권\(US\) — 국내보다 해외 먼저일 수 있음/);
 });
 
+test('patents_abroad 12-26: 우선권이 한국 디자인 출원(30…)이면 외국 출원이 아니라 국내 디자인 출원 — KIPRIS 디자인으로 안내', async () => {
+  const opts = PRIVATE();
+  const doc = { schema: 'epo_patents/v1', generatedAt: '2026-12-26T06:40:00+09:00', status: 'ok', window: { to: '2026-12-26' }, checks: [{ company: '현대자동차', status: 'ok', total: 1, got: 1, matched: 1 }],
+    filings: [{ id: 'USD1161036S', country: 'US', number: '1161036', kind: 'S', date: '2026-12-22', title: 'Front bumper for automobile', titleLang: 'en',
+      applicants: ['HYUNDAI MOTOR CO', 'KIA CORP'], ipc: [], family: 'USD1161036S', companies: ['현대자동차', '기아'], firstSeen: '2026-12-26T06:40:00+09:00', isNew: true,
+      url: 'https://worldwide.espacenet.com/patent/search?q=pn%3DUSD1161036S', applicationDate: '2025-06-05',
+      priorities: [{ number: 'KR20250007762F', date: '2025-03-04', country: 'KR' }], krPriority: '3020250007762' }],
+    fresh: ['USD1161036S'], seen: [] };
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/ingest/epo-patents', { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(doc) }), opts.env, {})).status, 200);
+  const at = { ...opts, now: new Date('2026-12-25T22:30:00Z') };
+  const t = (await call('patents_abroad', {}, at)).text;
+  const row = t.split('Front bumper for automobile')[1].split('원문:')[0];
+  assert.match(row, /국내 디자인 출원 우선권 3020250007762 — 레이더 특허 감시\(KIPRIS 특허·실용신안\) 밖: KIPRIS 디자인에서 출원번호로 확인/);
+  assert.doesNotMatch(row, /외국 출원 우선권|해외에서 먼저/);
+  const r = (await call('radar_today', { include_minor: true }, at)).text;
+  assert.match(r, /「Front bumper for automobile」[^\n]*국내 디자인 출원 우선권 3020250007762/);
+  assert.doesNotMatch(r, /외국 출원 우선권\(KR\)/);
+});
+
 test('kr_official stacks: plants with stopped stacks first, events, young sites not judged; radar_today A for a plant-wide stop', async () => {
   const env = PRIVATE().env;
   const recent = new Date(Date.now() - 3600000).toISOString();
@@ -15493,6 +15512,8 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   // '늦게 처음 본 옛 기록'(NPS_LATE_DAYS)이 돼 이 시험이 깨진다 — 처음 본 날 기준 16일·10일 전(12-13에 쓴 두 날짜와 같은 간격)
   const wiaMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 16 * 86400000).toISOString().slice(0, 10);
   const lgMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 10 * 86400000).toISOString().slice(0, 10);
+  // 12-26: 현대모비스 주총일도 고정(2026-11-24)이면 처음 본 날(지금)과 30일 넘게 벌어지는 12-24부터 '늦게 처음 본 옛 기록'이 돼 깨졌다 — 같은 꼴로 19일 전
+  const mobisMeet = new Date(Date.parse(`${seenDay}T00:00:00Z`) - 19 * 86400000).toISOString().slice(0, 10);
   const doc = { schema: 'kr_signals/v1', generatedAt: recent, status: 'complete', prices: [], events: [],
     checks: [{ source: '국민연금 의결권 행사', status: 'ok', listed: 20, read: 3, kept: 2 }],
     npsVotes: [
@@ -15501,7 +15522,7 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
       { id: `nps:05191:${lgMeet}:정기주총`, no: 706, name: '엘지화학 (주)', companies: ['LG화학'], code: '05191', meetingDate: lgMeet, kind: '정기주총',
         agenda: [{ no: '제1호', title: '재무제표 승인의 건', vote: '찬성', reason: '', basis: '' }, { no: '제2-1호', title: '사외이사 선임의 건', vote: '반대', reason: '독립성 훼손 우려', basis: '세부기준 31조' }],
         votes: ['반대', '찬성'], url: url.replace('01121', '05191'), firstSeen: recent, isNew: true },
-      { id: 'nps:01233:2026-11-24:임시주총', no: 702, name: '현대모비스 (주)', companies: ['현대모비스'], code: '01233', meetingDate: '2026-11-24', kind: '임시주총',
+      { id: `nps:01233:${mobisMeet}:임시주총`, no: 702, name: '현대모비스 (주)', companies: ['현대모비스'], code: '01233', meetingDate: mobisMeet, kind: '임시주총',
         agenda: [{ no: '제1호', title: '분할계획서 승인의 건', vote: '기권', reason: '주식매수청구권 확보', basis: '세부기준 40조' }], votes: ['기권'], url, firstSeen: recent, isNew: false },
       { id: 'nps:00549:2026-11-01:임시주총', no: 650, name: '포스코홀딩스 (주)', companies: ['포스코홀딩스'], code: '00549', meetingDate: '2026-11-01', kind: '임시주총',
         agenda: [{ no: '제1호', title: '정관 변경의 건', vote: '찬성', reason: '', basis: '' }], votes: ['찬성'], url, firstSeen: old, isNew: true },
@@ -15516,7 +15537,7 @@ test('국민연금 의결권 행사(12-01): kr_signals section=nps — 반대·�
   assert.match(t, /\[국민연금 의결권 행사 · 출입처 주총 · 기금운용본부 공개 목록 · 최근 60일 · 반대·기권 먼저\] 6건/);
   assert.match(t, new RegExp(`- \\[늦게 처음 봄 — 주총 40일 뒤, 새 공개 아닐 수 있음\\] ${oldMeet} 정기주총 · 고려아연`));
   // 12-12: 늦게 처음 본 옛 기록은 목록 번호가 커도(나중에 읽힘) 제때 본 기록 뒤로 — 구역 보기·전체 보기 모두
-  assert.ok(t.indexOf('2026-11-24 임시주총 · 현대모비스') < t.indexOf(`${oldMeet} 정기주총 · 고려아연`));
+  assert.ok(t.indexOf(`${mobisMeet} 임시주총 · 현대모비스`) > 0 && t.indexOf(`${mobisMeet} 임시주총 · 현대모비스`) < t.indexOf(`${oldMeet} 정기주총 · 고려아연`));
   // 12-19: 구역 보기도 머리글대로 반대·기권 먼저 — 반대가 있는 LG화학(목록 번호 706)이 기권뿐인 기아(707, 같은 때 처음 봄)보다 위
   assert.ok(t.indexOf(`${lgMeet} 정기주총 · LG화학`) < t.indexOf(`${aheadDay} 임시주총 · 기아`));
   const full = (await call('kr_signals', {}, opts)).text;

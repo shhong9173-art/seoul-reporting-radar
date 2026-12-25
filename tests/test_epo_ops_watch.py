@@ -357,6 +357,10 @@ class KrLinkTests(unittest.TestCase):
         self.assertEqual(w.kr_application({"number": "10-2025-0055682", "country": "KR"}), "1020250055682")
         self.assertEqual(w.kr_application({"number": "KR20200012345"}), "1020200012345")
         self.assertEqual(w.kr_application({"number": "KR20250001234U"}), "2020250001234")
+        # 12-26: 디자인 출원(DOCDB KR…F) — 현대차·기아 미국 디자인 특허 USD1161036S의 우선권 KR20250007762F
+        self.assertEqual(w.kr_application({"number": "KR20250007762F", "country": "KR"}), "3020250007762")
+        self.assertEqual(w.kr_application({"number": "30-2025-0007762", "country": "KR"}), "3020250007762")
+        self.assertEqual(w.prio_kind({"number": "KR20250007762F"}), "KR")
         self.assertIsNone(w.kr_application({"number": "US202563123456", "country": "US"}))
         self.assertIsNone(w.kr_application({"number": "KR2025005568"}))   # 자릿수 틀림
         self.assertIsNone(w.kr_application(None))
@@ -405,6 +409,15 @@ class KrLinkTests(unittest.TestCase):
         self.assertEqual(fs[1]["krPriority"], "1020249999999")
         self.assertEqual(fs[2]["priorityAbroad"], ["US"])
         self.assertNotIn("kr", fs[3])                       # 지난 연결은 지우고 다시
+
+    def test_kr_design_priority_is_domestic_not_abroad_12_26(self):
+        # 12-26 운영: 한국 디자인 출원 우선권 15건이 '외국 출원 우선권(KR) — 해외에서 먼저 냈을 수 있음'으로 적혔다
+        fs = [{"id": "USD1161036S", "priorities": [{"number": "KR20250007762F", "date": "2025-03-04", "country": "KR"}]}]
+        t = w.link_kr(fs, {})
+        self.assertEqual(t["krOutside"], 1)
+        self.assertEqual(t["abroad"], 0)
+        self.assertEqual(fs[0]["krPriority"], "3020250007762")
+        self.assertNotIn("priorityAbroad", fs[0])
 
     def test_new_field_waits_for_history_then_flags(self):
         idx = {"1020250055682": {"applicationNumber": "1020250055682", "company": "포스코", "ipc": ["C25B"], "title": "수전해"}}
