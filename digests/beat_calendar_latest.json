@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-27T16:54:46+09:00",
+ "generatedAt": "2026-12-28T07:24:50+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-25",
-  "to": "2028-01-31"
+  "from": "2026-12-26",
+  "to": "2028-02-01"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
   "filings": 6,
-  "past": 18,
+  "past": 14,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 24
+   "matched": 20
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 24,
+   "cached": 20,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -854,58 +854,6 @@
    "time": "09:00",
    "quote": "일시 및 장소 일시 2026-11-17 09:00 장소 - 2. 참가 대상자",
    "purpose": "국내 NDR(Non-Deal Roadshow) 개최",
-   "parser": 2
-  },
-  {
-   "rcept": "20261112800718",
-   "company": "현대제철",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-12",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261112800718",
-   "date": "2026-11-26",
-   "time": "14:30",
-   "quote": "일시 및 장소 일시 2026-11-26 14:30 장소 여의도 앵커원(유안타",
-   "purpose": "유안타증권 Corp Day 참여",
-   "parser": 2
-  },
-  {
-   "rcept": "20261112800716",
-   "company": "현대제철",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-12",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261112800716",
-   "date": "2026-11-18",
-   "time": "14:00",
-   "quote": "일시 및 장소 일시 2026-11-18 14:00 장소 여의도 금융투자협회",
-   "purpose": "한국투자증권 Corp Day 참여",
-   "parser": 2
-  },
-  {
-   "rcept": "20261112800356",
-   "company": "한국타이어",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-12",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261112800356",
-   "date": "2026-11-18",
-   "time": "",
-   "quote": "일시 및 장소 일시 2026-11-18 --:-- 장소 싱가포르 · 홍콩 2",
-   "purpose": "해외 기관투자자 대상 IR 미팅 실시",
-   "parser": 2
-  },
-  {
-   "rcept": "20261112000385",
-   "company": "현대위아",
-   "kind": "주총",
-   "report": "주주총회소집공고",
-   "filed": "2026-11-12",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261112000385",
-   "date": "2026-11-27",
-   "time": "10:00",
-   "quote": "일 시 : 2026년 11월 27일(금) 오전 10시2. 장 소 : 경",
-   "purpose": "",
    "parser": 2
   }
  ],
