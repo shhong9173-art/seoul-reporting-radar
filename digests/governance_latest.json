@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-25T07:44:35+09:00",
- "windowStart": "2026-11-25",
+ "generatedAt": "2026-12-28T07:44:22+09:00",
+ "windowStart": "2026-11-28",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -242,14 +242,14 @@
    "endpoint": "majorstock.json",
    "status": "checked",
    "rowsReturned": 11,
-   "rowsInWindow": 2
+   "rowsInWindow": 1
   },
   {
    "company": "KG스틸",
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 34,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "KG스틸",
@@ -605,7 +605,7 @@
    "company": "OCI홀딩스",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 9,
+   "rowsReturned": 8,
    "rowsInWindow": 0
   },
   {
@@ -747,7 +747,7 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 31,
+ "count": 29,
  "items": [
   {
    "company": "OCI",
@@ -1049,25 +1049,6 @@
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130000848"
   },
   {
-   "company": "KG스틸",
-   "team": "철강·비철",
-   "kind": "대량보유(5%)",
-   "date": "2026-11-27",
-   "receiptNo": "20261127000120",
-   "reporter": "KG에코솔루션",
-   "reportType": "일반",
-   "shares": 45378086.0,
-   "sharesChange": 9550.0,
-   "ratio": 45.37,
-   "ratioChange": 0.01,
-   "reason": "특별관계자의 장내 주식 취득으로 인한 보유주식 수 변동",
-   "tags": [
-    "[사유: 특별관계자]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000120"
-  },
-  {
    "company": "한화솔루션",
    "team": "화학·소재",
    "kind": "자사주 처분 결정",
@@ -1293,22 +1274,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130000820"
-  },
-  {
-   "company": "KG스틸",
-   "team": "철강·비철",
-   "kind": "임원·주요주주",
-   "date": "2026-11-27",
-   "receiptNo": "20261127000335",
-   "reporter": "곽정현",
-   "role": "등기임원 사내이사",
-   "shares": 40000.0,
-   "sharesChange": 9550.0,
-   "ratio": 0.04,
-   "ratioChange": 0.01,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261127000335"
   }
  ],
  "rules": [
