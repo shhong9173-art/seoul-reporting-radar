@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-23T14:57:39+09:00",
+  "generatedAt": "2026-12-28T13:24:45+09:00",
   "status": "crossborder_reporter_evidence_gap_not_exclusive",
   "officialSourceGeneratedAt": {
-    "nhtsa": "2026-12-23T10:45:40.996134+09:00",
-    "dartDividend": "2026-12-23T10:45:42.578760+09:00",
-    "slovakGovernmentRegistry": "2026-12-23T14:57:15+09:00",
-    "czechAresRegistry": "2026-12-23T14:57:38+09:00"
+    "nhtsa": "2026-12-28T10:38:32.836163+09:00",
+    "dartDividend": "2026-12-28T10:38:34.434895+09:00",
+    "slovakGovernmentRegistry": "2026-12-28T13:24:24+09:00",
+    "czechAresRegistry": "2026-12-28T13:24:44+09:00"
   },
   "sourceHealth": {
     "nhtsaOfficial": "checked",
     "dartOfficialDividendNotes": "checked_some_receipts",
     "koreanRecallAPI": "not_connected_permission_required",
     "koreanPublicListScreen": "screen_only_not_api_or_exact_part",
-    "foreignSubsidiaryRegistries": "slovak_issuer_metadata_only",
+    "foreignSubsidiaryRegistries": "not_connected_or_official_api_failed",
     "czechSubsidiaryRegistry": "manufacturer_official_legal_identity_only",
     "sameAngleNewsFulltext": "not_verified"
   },
@@ -22,7 +22,7 @@
     "kiaSlovakia": {
       "company": "Kia Slovakia s. r. o.",
       "ico": "35876832",
-      "identityVerified": true,
+      "identityVerified": false,
       "officialRegisterUrl": "https://www.registeruz.sk/cruz-public/domain/accountingentity/show/244945",
       "auditedAccountsContentsReviewed": false,
       "dividendsPaidVerified": false
@@ -37,8 +37,8 @@
       "dividendsPaidVerified": false
     }
   },
-  "dossierCount": 1,
-  "usSafetyDossiers": 1,
+  "dossierCount": 2,
+  "usSafetyDossiers": 2,
   "issuerExactDividendDossiers": 0,
   "domesticRecallAbsenceVerified": false,
   "foreignParentCashTransferVerified": false,
@@ -52,7 +52,7 @@
       "companyGroup": "현대차·기아·제네시스",
       "headline": "미국 리콜 26V766000 · 국내 동일 부품/시정조치 대조 필요",
       "officialPublicationDate": "2026-11-19",
-      "publicationAgeDays": 34,
+      "publicationAgeDays": 39,
       "reportingWindowStatus": "older_public_record_background_only",
       "reporterPriority": "background_followup",
       "sourceEvidence": [
@@ -92,6 +92,115 @@
       },
       "officialComparisonLinks": [
         "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V766000",
+        "https://www.car.go.kr/ri/stat/list.do"
+      ],
+      "koreanModelSearchLinks": [],
+      "domesticRecallSearchPageIsNotEvidenceOfNoRecall": true,
+      "pitchGate": {
+        "primaryUSRecord": true,
+        "domesticOfficialChecked": false,
+        "exactComponentMatch": false,
+        "domesticIncidentVerified": false,
+        "sameAnglePriorPressChecked": false,
+        "companyImpactVerified": false,
+        "approvedForPitch": false,
+        "exclusiveConfirmed": false
+      },
+      "questionsForPublicSources": [
+        "자동차리콜센터에서 해당 차종·연식과 실제 부품의 국내 리콜·무상수리 기록 확인",
+        "NHTSA 제조사 Part 573 보고서에서 해당 부품·제작기간과 위험 설명 확인",
+        "현대차·기아 홍보팀에 국내 판매 사양의 동일 부품 적용 여부 및 공개된 시정조치만 질의",
+        "국내외 기보도 기사 전문에서 동일한 국내 적용 쟁점이 보도됐는지 확인"
+      ],
+      "publicationAloneIsNotScoop": true,
+      "nhtsaPart573Original": {
+        "status": "official_us_original_pdf_unavailable",
+        "originalReportsRead": 0,
+        "passages": [],
+        "koreanMarketSourceClaims": [],
+        "koreanMarketIncidentIndependentlyVerified": false,
+        "usManufacturerReportedAffectedCount": null,
+        "usVehicleCountScope": "official_us_market_not_korean_sales",
+        "differentPdfVersionsAffectedCountConflict": false,
+        "koreanSameComponentVerified": false,
+        "koreanRecallAbsenceVerified": false,
+        "priorSameAngleNewsChecked": false
+      },
+      "domesticPublicScreen": {
+        "status": "not_connected_or_snapshot_mismatch",
+        "officialQueries": [],
+        "press": null,
+        "domesticRecallAbsenceVerified": false,
+        "domesticIdenticalPartVerified": false,
+        "sameAnglePressFulltextVerified": false
+      }
+    },
+    {
+      "id": "usrecall:26V825000",
+      "type": "overseas_safety_domestic_comparison",
+      "companyGroup": "현대차·기아·제네시스",
+      "headline": "미국 리콜 26V825000 · 국내 동일 부품/시정조치 대조 필요",
+      "officialPublicationDate": "2026-12-16",
+      "publicationAgeDays": 12,
+      "reportingWindowStatus": "recent_official_record_needs_domestic_checks",
+      "reporterPriority": "background_followup",
+      "sourceEvidence": [
+        {
+          "system": "NHTSA",
+          "scope": "US vehicle recall campaign",
+          "identifier": "26V825000",
+          "url": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V825000",
+          "verifiedFact": "U.S. campaign officially published",
+          "originalDocumentRead": "archive_flat_record_only_not_Part573_chronology"
+        }
+      ],
+      "officialFact": {
+        "usCampaign": "26V825000",
+        "usModelYears": [
+          {
+            "model": "GV60",
+            "year": "2026"
+          },
+          {
+            "model": "GV60",
+            "year": "2027"
+          },
+          {
+            "model": "GV60 MAGMA",
+            "year": "2027"
+          },
+          {
+            "model": "IONIQ 6 N",
+            "year": "2027"
+          },
+          {
+            "model": "PALISADE",
+            "year": "2026"
+          },
+          {
+            "model": "PALISADE HYBRID",
+            "year": "2026"
+          }
+        ],
+        "usDefectSummary": "Hyundai Motor America (Hyundai) is recalling certain 2026 Hyundai Palisade Hybrid, Hyundai Palisade, 2026-2027 Genesis GV60, 2027 Genesis GV60 Magma, and Hyundai Ioniq 6 N vehicles. Due to a manufacturing error, the rear lower control arms may crack and fracture, which can result in a loss of vehicle handling and control.",
+        "riskWordingFlagged": false
+      },
+      "criticalEvidenceNotYetVerified": [
+        "NHTSA Part 573 chronology, exact component and U.S. affected part/specification",
+        "Korea-sold variant actual part number/production range; cannot infer it from U.S. model name",
+        "Korean MOLIT/KATRI official recall and free-repair records for those exact parts",
+        "Domestic incident report or absence of recall NOT established",
+        "Previous publication of this precise Korea-US discrepancy by Korean/overseas press"
+      ],
+      "sourceAvailability": {
+        "nhtsaArchive": "available",
+        "part573Attachments": "not_collected",
+        "koreanOfficialRecall": "api_not_connected_requires_authorization",
+        "pressFulltext": "not_collected",
+        "domesticIdenticalPart": "not_verified"
+      },
+      "officialComparisonLinks": [
+        "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V825000",
         "https://www.car.go.kr/ri/stat/list.do"
       ],
       "koreanModelSearchLinks": [],
