@@ -141,6 +141,31 @@ class PrimaryPDF(unittest.TestCase):
         self.assertEqual(d["reports"][0]["status"],
                          "verified_pdf_no_indexed_words_not_proof_of_no_dividend")
 
+    def test_registry_failure_skips_step_keeps_previous_and_does_not_stop_pipeline_12_28(self):
+        # 12-24·12-25 운영: RUZ 등기 조회 오류 → 이 단계가 예외로 멈춰 뒤 단계(NHTSA 원문·국내 리콜 화면·발행)까지 건너뜀
+        import contextlib,io,tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/"src.json";out=Path(d)/"out.json"
+            src.write_text(json.dumps({"status":"official_slovak_registry_identity_and_filing_metadata","ico":"35876832",
+                "companyIdentityVerified":False,"officialEntityId":None,
+                "companyIdentityStatus":"official_source_error_or_exact_identity_unverified",
+                "sourceErrors":["URLError"],"statements":[]}),encoding="utf-8")
+            out.write_text('{"previous": true}\n',encoding="utf-8")
+            buf=io.StringIO()
+            argv=sys.argv
+            sys.argv=["slovak_ifrs_primary_pages.py","--source",str(src),"--out",str(out)]
+            try:
+                with contextlib.redirect_stdout(buf):
+                    m.main()   # 예외 없이 끝나야 뒤 단계가 돈다
+            finally:
+                sys.argv=argv
+            self.assertEqual(out.read_text(encoding="utf-8"),'{"previous": true}\n')   # 직전 결과 그대로
+            self.assertIn("::warning title=slovak-ifrs::슬로바키아 등기(RUZ) 원천 확인 실패(official_source_error_or_exact_identity_unverified · URLError)",buf.getvalue())
+        # analyze()는 예전처럼 확인 안 된 발행 회사를 거절한다(원문을 받지 않음)
+        obj=source();obj["companyIdentityVerified"]=False
+        with self.assertRaises(ValueError):
+            m.analyze(obj,now=NOW,fetch=mock_source,pdf_text=mock_pages)
+
     def test_download_url_not_user_constructible(self):
         for url in ("https://evil.example/attachment/1000",
                     "https://registeruz.sk/cruz-public/api/uctovny-vykaz?id=../../etc/passwd",

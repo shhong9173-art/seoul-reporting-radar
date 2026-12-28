@@ -239,6 +239,16 @@ def main():
     ap.add_argument("--out",default="digests/slovak_ifrs_primary_pages_latest.json")
     args=ap.parse_args()
     source=json.loads(Path(args.source).read_text(encoding="utf-8"))
+    if not source_snapshot_valid(source):
+        # 12-28: 앞 단계(슬로바키아 재무부 RUZ 등기 조회)가 실패하면 이 단계는 발행 회사를 확인할 수 없다. 예전엔 여기서 예외로 멈춰
+        # 뒤 단계(체코 ARES·NHTSA 리콜 원문·국내 리콜 화면·합치기·발행)까지 모두 건너뛰었다(12-24·12-25 운영 2회 연속 —
+        # RUZ: official_source_error_or_exact_identity_unverified, 오류 1). 직전 결과는 그대로 두고 경고만 남긴다.
+        # 합치기 단계는 등기 생성 시각이 이 결과와 달라 슬로바키아 원문 대목을 '검토 미완료'로 둔다(새로 확인한 것 없음).
+        errs=",".join(str(x) for x in (source.get("sourceErrors") or [])[:3]) if isinstance(source,dict) else ""
+        state=str(source.get("companyIdentityStatus") or source.get("status") or "?") if isinstance(source,dict) else "?"
+        print(f"::warning title=slovak-ifrs::슬로바키아 등기(RUZ) 원천 확인 실패({state}{' · '+errs if errs else ''}) — "
+              "원문 PDF 단계 건너뜀, 직전 결과 유지(이번에 새로 확인한 것 없음, 뒤 단계는 계속)")
+        return
     try:
         previous=json.loads(Path(args.out).read_text(encoding="utf-8"))
     except (OSError,ValueError):
