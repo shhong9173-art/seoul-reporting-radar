@@ -1,12 +1,394 @@
 {
-  "generatedAt": "2026-12-28T08:36:09+09:00",
-  "patentDatasetGeneratedAt": "2026-12-28T08:35:26+09:00",
-  "inputPatents": 1175,
-  "sourceCandidateCount": 1175,
-  "uniquePublicationCount": 761,
-  "jointApplications": 440,
-  "outsideBeatJointPublications": 119,
+  "generatedAt": "2026-12-29T08:35:55+09:00",
+  "patentDatasetGeneratedAt": "2026-12-29T08:35:23+09:00",
+  "inputPatents": 1140,
+  "sourceCandidateCount": 1140,
+  "uniquePublicationCount": 738,
+  "jointApplications": 427,
+  "outsideBeatJointPublications": 117,
   "partnerInvestigations": [
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "한국과학기술원"
+      ],
+      "applicationNumber": "1020250079551",
+      "publicationNumber": "1020260179572",
+      "applicationDate": "20250617",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "자율주행 차량 제어 장치 및 방법",
+      "abstract": "실시예에 따르면, 센서부; 하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제어 장치로서, 상기 센서부는 자차 및 상기 자차의 외부 환경을 인지하여 객체 인지 데이터를 생성하고, 상기 자차의 주행 정보를 수집하여 차량 주행 데이터를 생성하며, 상기 프로세서는, 상기 객체 인지 데이터에 포함되는 정적 객체에 대한 제1특징 데이터를 추출하고, 상기 객체 인지 데이터에 포함되는 동적 객체 데이터에 대한 제2특징 데이터를 추출하고, 어텐션 네트워크를 이용하여 상기 제1특징 데이터, 상기 제2특징 데이터 및 상기 차량 주행 데이터를 융합하여 제3특징 데이터를 생성하고, 상기 제3특징 데이터에 기반하여 주행 경로를 생성하고, 상기 주행 경로에 따라 자차의 거동을 제어하는 자율주행 차량 제어 장치를 제공한다.",
+      "ipc": "B60W 60/00|B60W 40/02|B60W 30/095|B60W 40/10|G06N 3/092",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179572",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179572의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179572\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "자율주행·SDV"
+      ],
+      "outsideBeatCoApplicants": [
+        "한국과학기술원"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 80,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "과거 동일 제목 공보 발견(청구항/패밀리 동일성 미검증)",
+        "queryFields": {
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "period": "20230101~20261227"
+        },
+        "rawTotal": 104,
+        "complete": false,
+        "checkedItems": 100,
+        "matches": [
+          {
+            "publicationNumber": "1020260175845",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261215",
+            "applicationNumber": "1020250073467",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174790",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072095",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174785",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072032",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174787",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072064",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174789",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072080",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174786",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072053",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          }
+        ],
+        "claimComparison": "미조회: 청구항 원문 데이터는 이 검색 API 결과에 포함되지 않음",
+        "foreignFamilyComparison": "미조회: KIPRISPlus 별도 패밀리·우선권 또는 해외 공식 API 필요"
+      },
+      "relatedRecent": [
+        {
+          "publicationNumber": "1020260179573",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261228",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260175845",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261215",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260174790",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261210",
+          "titleSimilarity": 1.0
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "한국과학기술원"
+      ],
+      "applicationNumber": "1020250079552",
+      "publicationNumber": "1020260179573",
+      "applicationDate": "20250617",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "자율주행 차량 제어 장치 및 방법",
+      "abstract": "실시예에 따르면, 하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 차량으로서, 상기 프로세서는, 센서부에서 생성한 객체 인지 정보 및 내비게이션 시스템에서 제공하는 내비게이션 정보를 기반으로 주행 환경에 대한 제1특징 데이터를 산출하고, 상기 제1특징 데이터를 기반으로 주행 상황에 따른 태스크별 차량의 행동 수행을 위한 의사결정 로직을 실행하고, 이를 기반으로 잠재적 경로 정보를 포함하는 제2특징 데이터를 산출하며, 상기 제1특징 데이터 및 상기 제2특징 데이터를 기반으로 차량 제어 신호를 산출하여 차량의 거동을 제어하는 자율주행 차량 제어 장치를 제공한다.",
+      "ipc": "B60W 60/00|B60W 40/02|B60W 50/14|B60W 40/10|B60K 35/22|B60K 35/50",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179573",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179573의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179573\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "자율주행·SDV"
+      ],
+      "outsideBeatCoApplicants": [
+        "한국과학기술원"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 80,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [
+        {
+          "publicationNumber": "1020260179572",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261228",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260175845",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261215",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260174790",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261210",
+          "titleSimilarity": 1.0
+        }
+      ],
+      "priority": 25
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "서울대학교산학협력단"
+      ],
+      "applicationNumber": "1020250080066",
+      "publicationNumber": "1020260179651",
+      "applicationDate": "20250618",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "전기차 충전을 위한 배터리 사전 냉각 방법 및 그 시스템",
+      "abstract": "전기차 충전을 위한 배터리 사전 냉각 방법 및 그 시스템이 개시된다.  본 발명의 실시예에 따른 전기차 충전을 위한 배터리 사전 냉각 방법은, a) 네비게이션의 목적지로 충전소가 입력되면 실시간 상태정보를 수집하여 배터리 현재 내재 열량, 배터리 여유 냉각 시간, 및 운전자 충전소 예상 소비 시간을 계산하는 단계; b) 배터리 관리 목표 열량에서 상기 배터리 현재 내재 열량을 뺀 값을 충전소 최대 전류 충전 시 배터리 발열량에서 현재 여유 냉각 성능을 뺀 값으로 나누어 배터리 여유 냉각 시간(T1)을 계산하는 단계; c) 상기 배터리 여유 냉각 시간(T1)에서 상기 운전자의 충전소 예상 소비 시간(T2)과 예상 충전시간(T3) 중 작은 시간 값(min)을 차감하여 사전 냉각 판단 시간(Ta)을 도출하는 단계; 및 d) 상기 사전 냉각 판단 시간(Ta)이 음수일 때의 절대값을 충전소 도착 시간(Tb)과 비교하여 작은 값을 기준으로 충전소 도작 전에 상기 열에너지시스템의 여유 냉각성능을 이용한 배터리 사전 냉각을 제어하는 단계;를 포함한다.",
+      "ipc": "B60L 58/26|B60L 58/12|F25B 41/31|B60H 1/32",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [
+            "배터리"
+          ],
+          "abstractHits": [
+            "배터리",
+            "배터리 관리"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179651",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179651의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179651\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "전기차·배터리"
+      ],
+      "outsideBeatCoApplicants": [
+        "서울대학교산학협력단"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 70,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [],
+      "priority": 44
+    },
     {
       "company": "HD현대일렉트릭",
       "applicants": [
@@ -81,7 +463,7 @@
         "foreignFamilyComparison": "미조회: KIPRISPlus 별도 패밀리·우선권 또는 해외 공식 API 필요"
       },
       "relatedRecent": [],
-      "priority": 1
+      "priority": 2
     },
     {
       "company": "기아",
@@ -190,7 +572,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 4
+      "priority": 59
     },
     {
       "company": "HD현대일렉트릭",
@@ -257,7 +639,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 25
+      "priority": 26
     },
     {
       "company": "기아",
@@ -326,7 +708,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 27
+      "priority": 72
     },
     {
       "company": "S-OIL",
@@ -374,7 +756,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -404,7 +786,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 2
+      "priority": 3
     },
     {
       "company": "기아",
@@ -503,7 +885,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 46
+      "priority": 85
     },
     {
       "company": "기아",
@@ -602,7 +984,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 62
+      "priority": 97
     },
     {
       "company": "SK이노베이션",
@@ -640,7 +1022,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -670,7 +1052,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 3
+      "priority": 4
     },
     {
       "company": "기아",
@@ -739,7 +1121,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 75
+      "priority": 108
     },
     {
       "company": "기아",
@@ -808,7 +1190,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 88
+      "priority": 117
     },
     {
       "company": "기아",
@@ -888,7 +1270,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 100
+      "priority": 126
     },
     {
       "company": "기아",
@@ -968,7 +1350,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 111
+      "priority": 135
     },
     {
       "company": "현대모비스",
@@ -1208,7 +1590,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 130
+      "priority": 149
     },
     {
       "company": "포스코",
@@ -1246,7 +1628,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "포스코"
       ],
@@ -1322,7 +1705,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "현대모비스"
       ],
@@ -1417,7 +1801,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 44
+      "priority": 45
     },
     {
       "company": "HD현대일렉트릭",
@@ -1530,7 +1914,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -1588,7 +1972,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 26
+      "priority": 27
     },
     {
       "company": "SK이노베이션",
@@ -1636,7 +2020,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260175243\" \"SK이노베이션\"",
@@ -1690,7 +2074,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 45
+      "priority": 46
     },
     {
       "company": "기아",
@@ -1780,19 +2164,9 @@
           ],
           "publicationDate": "20261211",
           "titleSimilarity": 1.0
-        },
-        {
-          "publicationNumber": "1020260166269",
-          "title": "차량 제어 시스템 및 이를 이용하는 차량 주행 방법",
-          "companies": [
-            "기아",
-            "현대자동차"
-          ],
-          "publicationDate": "20261123",
-          "titleSimilarity": 0.5
         }
       ],
-      "priority": 137
+      "priority": 156
     },
     {
       "company": "SK이노베이션",
@@ -1830,7 +2204,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -1948,7 +2322,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 144
+      "priority": 163
     },
     {
       "company": "기아",
@@ -2047,7 +2421,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 198
+      "priority": 211
     },
     {
       "company": "기아",
@@ -2086,7 +2460,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -2115,7 +2490,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 213
+      "priority": 224
     },
     {
       "company": "기아",
@@ -2154,7 +2529,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -2214,7 +2590,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 218
+      "priority": 227
     },
     {
       "company": "기아",
@@ -2253,7 +2629,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -2313,7 +2690,7 @@
           "titleSimilarity": 0.444
         }
       ],
-      "priority": 223
+      "priority": 230
     },
     {
       "company": "기아",
@@ -2352,7 +2729,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -2412,7 +2790,7 @@
           "titleSimilarity": 0.444
         }
       ],
-      "priority": 227
+      "priority": 233
     },
     {
       "company": "기아",
@@ -2489,7 +2867,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 230
+      "priority": 236
     },
     {
       "company": "기아",
@@ -2589,7 +2967,7 @@
           "titleSimilarity": 0.444
         }
       ],
-      "priority": 233
+      "priority": 239
     },
     {
       "company": "HD현대오일뱅크",
@@ -2627,7 +3005,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -2705,7 +3083,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260177265\" \"HD현대오일뱅크\"",
@@ -2849,7 +3227,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 236
+      "priority": 242
     },
     {
       "company": "기아",
@@ -2918,7 +3296,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 239
+      "priority": 245
     },
     {
       "company": "기아",
@@ -3018,7 +3396,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 242
+      "priority": 248
     },
     {
       "company": "기아",
@@ -3118,7 +3496,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 245
+      "priority": 251
     },
     {
       "company": "기아",
@@ -3218,7 +3596,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 248
+      "priority": 254
     },
     {
       "company": "현대모비스",
@@ -3285,7 +3663,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 63
+      "priority": 62
     },
     {
       "company": "기아",
@@ -3354,7 +3732,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 251
+      "priority": 257
     },
     {
       "company": "기아",
@@ -3423,7 +3801,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 254
+      "priority": 260
     },
     {
       "company": "기아",
@@ -3521,7 +3899,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 257
+      "priority": 263
     },
     {
       "company": "기아",
@@ -3598,7 +3976,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 260
+      "priority": 266
     },
     {
       "company": "SK이노베이션",
@@ -3636,7 +4014,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -3763,7 +4141,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 263
+      "priority": 269
     },
     {
       "company": "기아",
@@ -3832,7 +4210,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 266
+      "priority": 272
     },
     {
       "company": "기아",
@@ -3901,7 +4279,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 269
+      "priority": 275
     },
     {
       "company": "기아",
@@ -4001,7 +4379,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 272
+      "priority": 278
     },
     {
       "company": "현대모비스",
@@ -4078,7 +4456,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 76
+      "priority": 75
     },
     {
       "company": "SK이노베이션",
@@ -4116,7 +4494,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -4251,7 +4629,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 89
+      "priority": 88
     },
     {
       "company": "기아",
@@ -4320,7 +4698,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 275
+      "priority": 281
     },
     {
       "company": "기아",
@@ -4389,7 +4767,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 278
+      "priority": 284
     },
     {
       "company": "SK이노베이션",
@@ -4427,7 +4805,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -4537,7 +4915,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 281
+      "priority": 287
     },
     {
       "company": "현대모비스",
@@ -4604,7 +4982,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 101
+      "priority": 100
     },
     {
       "company": "SK이노베이션",
@@ -4642,7 +5020,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -4701,211 +5079,6 @@
         }
       ],
       "priority": 110
-    },
-    {
-      "company": "포스코",
-      "applicants": [
-        "주식회사 포스코",
-        "한화오션 주식회사"
-      ],
-      "applicationNumber": "1020260228327",
-      "publicationNumber": "1020260166610",
-      "applicationDate": "20261116",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "강재 표면 결함 검사장치, 방법 및 비일시성의 컴퓨터 판독 가능 기록 매체",
-      "abstract": "본 발명의 일 실시예에 따르면 강재 표면에 발생한 결함을 검사하는 장치에 있어서, 상기 강재를 수평 이동시키기 위한 롤링장치와, 상기 강재의 이동 속도를 감지하는 엔코더와, 상기 강재 표면의 상부 및 하부 방향에서 검사 대상 부위에 조명광을 조사하는 조명수단, 및 적어도 한 개 이상으로 마련되고 강재의 상면 및 하면을 촬영하는 촬영 수단을 포함하고, 상기 강재 표면의 두께에 따라 상기 조명수단의 각도를 조정하는 것을 특징으로 한다.",
-      "ipc": "G01N 21/956|G01N 21/88|G06T 7/00",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166610",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166610의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "포스코"
-      ],
-      "sourceRecordCount": 1,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "한화오션 주식회사"
-      ],
-      "officialApplicantCount": 2,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 61,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 29
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "광주과학기술원"
-      ],
-      "applicationNumber": "1020250062293",
-      "publicationNumber": "1020260166215",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "리튬 금속 음극용 담지체 및 이의 제조방법",
-      "abstract": "본 발명의 일 실시예는 분리막; 상기 분리막 상에 위치하는, 전도성 금속 나노입자 함유층; 및 상기 전도성 금속 나노입자 함유층 상에 위치하는, 리튬 친화층을 포함하고, 상기 전도성 금속 나노입자 함유층은 내부에 기공을 더 포함하는, 리튬 친화성 구배를 가지는 리튬 금속 음극용 담지체 및 이의 제조방법을 제공할 수 있다.",
-      "ipc": "H01M 10/42|H01M 4/62|H01M 4/134|H01M 4/02",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166215",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166215의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "광주과학기술원"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 61,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 284
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "디와이오토 주식회사"
-      ],
-      "applicationNumber": "1020250062776",
-      "publicationNumber": "1020260166421",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "워셔액 분배 시스템 및 이를 이용한 워셔액 분배 방법",
-      "abstract": "본 발명의 일 실시예에 따른 워셔액 분배 시스템은 제1 워셔 펌프 및 제2 워셔 펌프를 포함하는 메인 리저버; 상기 메인 리저버에 연결된 서브 리저버; 상기 메인 리저버와 상기 서브 리저버 사이에 구비되어 상기 메인 리저버와 상기 서브 리저버 사이의 워셔액 보충 유로를 개폐하는 분배기; 및 상기 메인 리저버, 상기 서브 리저버 및 상기 분배기의 구동을 제어하는 제어부;를 포함하고, 상기 제어부는 상기 서브 리저버에서 워셔액 충진 요청 신호가 발생하는 경우, 상기 제1 워셔 펌프 또는 상기 제2 워셔 펌프 중 적어도 하나를 이용하여 상기 메인 리저버의 워셔액을 상기 서브 리저버로 공급할 수 있다.",
-      "ipc": "B60S 1/48|B60S 1/50|B60S 1/52",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166421",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166421의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "디와이오토 주식회사"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 61,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 287
     },
     {
       "company": "기아",
@@ -5021,6 +5194,74 @@
       "applicants": [
         "현대자동차주식회사",
         "기아 주식회사",
+        "주식회사 우신세이프티시스템"
+      ],
+      "applicationNumber": "1020250080180",
+      "publicationNumber": "1020260179706",
+      "applicationDate": "20250618",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "차량의 시트 통신 시스템",
+      "abstract": "본 개시는 차체에 광선이 통과할 수 있도록 직선적으로 구비된 통신터널; 상기 통신터널의 일단에 광송수신이 가능하도록 구비된 메인통신모듈; 상기 통신터널의 타단에 구비된 반사판; 상기 통신터널을 통해 통신 가능하도록 시트의 전방에 구비된 전방통신모듈; 상기 통신터널을 통해 통신 가능하도록 상기 시트의 후방에 구비된 후방통신모듈을 포함하여 구성된다.",
+      "ipc": "H04B 10/114|H04B 10/40|B60R 16/023|B60N 2/005",
+      "themes": [],
+      "priorityScore": 20,
+      "themeMatched": false,
+      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179706",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179706의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "차량 제어·파워트레인(자율주행 미확정)"
+      ],
+      "outsideBeatCoApplicants": [
+        "주식회사 우신세이프티시스템"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 56,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [],
+      "priority": 302
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
         "주식회사 케이씨씨글라스"
       ],
       "applicationNumber": "1020250079280",
@@ -5053,7 +5294,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5082,7 +5324,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 302
+      "priority": 305
     },
     {
       "company": "기아",
@@ -5121,7 +5363,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5150,7 +5393,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 305
+      "priority": 308
     },
     {
       "company": "기아",
@@ -5189,7 +5432,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5218,7 +5462,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 308
+      "priority": 311
     },
     {
       "company": "기아",
@@ -5257,7 +5501,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5286,7 +5531,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 311
+      "priority": 314
     },
     {
       "company": "기아",
@@ -5327,7 +5572,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5358,7 +5604,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 314
+      "priority": 317
     },
     {
       "company": "기아",
@@ -5397,7 +5643,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5445,7 +5692,7 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 317
+      "priority": 320
     },
     {
       "company": "기아",
@@ -5484,7 +5731,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -5513,7 +5761,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 320
+      "priority": 323
     },
     {
       "company": "기아",
@@ -5582,7 +5830,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 323
+      "priority": 326
     },
     {
       "company": "기아",
@@ -5651,7 +5899,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 326
+      "priority": 329
     },
     {
       "company": "기아",
@@ -5731,7 +5979,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 329
+      "priority": 332
     },
     {
       "company": "대한전선",
@@ -5869,7 +6117,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 332
+      "priority": 335
     },
     {
       "company": "기아",
@@ -5938,7 +6186,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 335
+      "priority": 338
     },
     {
       "company": "기아",
@@ -6016,19 +6264,9 @@
           ],
           "publicationDate": "20261124",
           "titleSimilarity": 0.5
-        },
-        {
-          "publicationNumber": "1020260166399",
-          "title": "충전 시스템",
-          "companies": [
-            "기아",
-            "현대자동차"
-          ],
-          "publicationDate": "20261123",
-          "titleSimilarity": 0.5
         }
       ],
-      "priority": 338
+      "priority": 341
     },
     {
       "company": "기아",
@@ -6118,7 +6356,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 341
+      "priority": 344
     },
     {
       "company": "기아",
@@ -6208,7 +6446,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 344
+      "priority": 347
     },
     {
       "company": "기아",
@@ -6277,7 +6515,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 347
+      "priority": 350
     },
     {
       "company": "기아",
@@ -6348,7 +6586,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 350
+      "priority": 352
     },
     {
       "company": "기아",
@@ -6417,7 +6655,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 353
+      "priority": 354
     },
     {
       "company": "기아",
@@ -6553,7 +6791,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 112
+      "priority": 111
     },
     {
       "company": "기아",
@@ -8257,7 +8495,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -8287,7 +8525,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 120
+      "priority": 119
     },
     {
       "company": "기아",
@@ -8501,215 +8739,6 @@
       "applicants": [
         "현대자동차주식회사",
         "기아 주식회사",
-        "자화전자(주)"
-      ],
-      "applicationNumber": "1020250062738",
-      "publicationNumber": "1020260166403",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "열교환기용 온도센싱 장치",
-      "abstract": "본 개시에서는 PTC 히터의 온도를 측정하는 센서가 PTC 히터에 설치되어 PTC 히터를 통과한 공기의 온도를 측정함으로써 온도 센싱 정확도가 높아 PTC 히터의 과열을 포함한 이상 상태를 파악할 수 있는 열교환기용 온도센싱 장치가 소개된다.",
-      "ipc": "B60H 1/00|B60H 1/32|B60H 1/22",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166403",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166403의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "자화전자(주)"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 56,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 406
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "광명산업(주)",
-        "현대트랜시스 주식회사"
-      ],
-      "applicationNumber": "1020250062739",
-      "publicationNumber": "1020260166404",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "모빌리티용 다목적 모듈",
-      "abstract": "본 개시에서는 모빌리티의 실내에서 시트 또는 거치대와 같은 보조장치의 위치를 경로부를 따라 다양한 위치로 변동시킴으로써 보조장치의 사용 편의성이 향상되고, 탑승객이 모빌리티의 실내 공간을 자유롭게 변경시켜 실내 공간의 활용성이 증대됨에 따라 모빌리티의 상품성이 향상되는 모빌리티용 다목적 모듈이 소개된다.",
-      "ipc": "B60R 11/00|B60N 2/07|B60N 2/02|B62D 25/20",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166404",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166404의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "광명산업(주)",
-        "현대트랜시스 주식회사"
-      ],
-      "officialApplicantCount": 4,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 56,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 408
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "태광후지킨 주식회사"
-      ],
-      "applicationNumber": "1020250062806",
-      "publicationNumber": "1020260166429",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "체크밸브",
-      "abstract": "본 개시의 실시예에 따른 체크밸브는 유체가 유입되는 유입구를 포함하고, 내부에 제1 유로가 형성되는 커넥터; 상기 커넥터의 내측 하부에 결합되고, 외부 배관과 연결되는 하우징; 상기 커넥터의 내측 하부와 상기 하우징의 내측 상부 사이에 배치되는 시트; 상기 하우징의 내측 공간에 이동 가능하게 배치되며, 상기 시트의 일 측과 밀착 또는 이격되어 상기 제1 유로를 개폐하는 포펫; 상기 포펫의 상부의 일 측에 구비되어, 상기 시트와 밀착되는 탄성부재; 상기 하우징의 내측 공간에 배치되고, 상기 제1 유로를 폐쇄하는 방향으로 상기 포펫을 탄성 지지하는 스프링; 및 상기 시트 또는 포펫 중 적어도 어느 하나에 형성되는 통기홀; 을 포함할 수 있다.",
-      "ipc": "F16K 15/02|F16K 27/02|F17C 13/04",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166429",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166429의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "태광후지킨 주식회사"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 56,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 410
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
         "경상국립대학교산학협력단"
       ],
       "applicationNumber": "1020250079441",
@@ -8752,12 +8781,13 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260179194\" \"기아\"",
         "articles": []
       },
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "기아",
         "현대자동차"
@@ -8786,7 +8816,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 414
+      "priority": 408
     },
     {
       "company": "기아",
@@ -8870,7 +8900,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 428
+      "priority": 422
     },
     {
       "company": "기아",
@@ -8949,7 +8979,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 444
+      "priority": 438
     },
     {
       "company": "기아",
@@ -9029,7 +9059,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 454
+      "priority": 448
     },
     {
       "company": "기아",
@@ -9109,7 +9139,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 456
+      "priority": 450
     },
     {
       "company": "기아",
@@ -9178,7 +9208,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 464
+      "priority": 458
     },
     {
       "company": "LS전선",
@@ -9350,18 +9380,196 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 555
+      "priority": 544
     }
   ],
   "invalidDuplicateNumbers": [],
   "sourceCoverageComplete": true,
   "historicalQueriesAttempted": 1,
-  "historicalChecksReused": 1,
+  "historicalChecksReused": 2,
   "rankingMethod": "공식 기술 근거 우선점수×공동출원 법인군 라운드로빈(출입처 편중 방지, 단독 확률 아님)",
   "historicalScope": "동일 발명명칭 공식 KIPRIS 공개공보 2023년 이후 목록 부분검색; 청구범위/해외패밀리 전체 선행기술 비교 아님",
   "warning": "출원/공개/등록·실제 기술 적용·세계최초·선행보도·단독은 각각 독립 검증해야 한다. 공동출원 하나는 1건.",
   "confirmedScoops": 0,
   "investigations": [
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "한국과학기술원"
+      ],
+      "applicationNumber": "1020250079551",
+      "publicationNumber": "1020260179572",
+      "applicationDate": "20250617",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "자율주행 차량 제어 장치 및 방법",
+      "abstract": "실시예에 따르면, 센서부; 하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제어 장치로서, 상기 센서부는 자차 및 상기 자차의 외부 환경을 인지하여 객체 인지 데이터를 생성하고, 상기 자차의 주행 정보를 수집하여 차량 주행 데이터를 생성하며, 상기 프로세서는, 상기 객체 인지 데이터에 포함되는 정적 객체에 대한 제1특징 데이터를 추출하고, 상기 객체 인지 데이터에 포함되는 동적 객체 데이터에 대한 제2특징 데이터를 추출하고, 어텐션 네트워크를 이용하여 상기 제1특징 데이터, 상기 제2특징 데이터 및 상기 차량 주행 데이터를 융합하여 제3특징 데이터를 생성하고, 상기 제3특징 데이터에 기반하여 주행 경로를 생성하고, 상기 주행 경로에 따라 자차의 거동을 제어하는 자율주행 차량 제어 장치를 제공한다.",
+      "ipc": "B60W 60/00|B60W 40/02|B60W 30/095|B60W 40/10|G06N 3/092",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179572",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179572의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179572\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "자율주행·SDV"
+      ],
+      "outsideBeatCoApplicants": [
+        "한국과학기술원"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 80,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "과거 동일 제목 공보 발견(청구항/패밀리 동일성 미검증)",
+        "queryFields": {
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "period": "20230101~20261227"
+        },
+        "rawTotal": 104,
+        "complete": false,
+        "checkedItems": 100,
+        "matches": [
+          {
+            "publicationNumber": "1020260175845",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261215",
+            "applicationNumber": "1020250073467",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174790",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072095",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174785",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072032",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174787",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072064",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174789",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072080",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          },
+          {
+            "publicationNumber": "1020260174786",
+            "title": "자율주행 차량 제어 장치 및 방법",
+            "published": "20261210",
+            "applicationNumber": "1020250072053",
+            "applicants": "현대자동차주식회사|기아 주식회사",
+            "overlappingApplicant": true
+          }
+        ],
+        "claimComparison": "미조회: 청구항 원문 데이터는 이 검색 API 결과에 포함되지 않음",
+        "foreignFamilyComparison": "미조회: KIPRISPlus 별도 패밀리·우선권 또는 해외 공식 API 필요"
+      },
+      "relatedRecent": [
+        {
+          "publicationNumber": "1020260179573",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261228",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260175845",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261215",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260174790",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261210",
+          "titleSimilarity": 1.0
+        }
+      ],
+      "priority": 1
+    },
     {
       "company": "HD현대일렉트릭",
       "applicants": [
@@ -9436,7 +9644,7 @@
         "foreignFamilyComparison": "미조회: KIPRISPlus 별도 패밀리·우선권 또는 해외 공식 API 필요"
       },
       "relatedRecent": [],
-      "priority": 1
+      "priority": 2
     },
     {
       "company": "S-OIL",
@@ -9484,7 +9692,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -9514,7 +9722,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 2
+      "priority": 3
     },
     {
       "company": "SK이노베이션",
@@ -9552,7 +9760,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -9582,115 +9790,6 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 3
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "한양대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250075109",
-      "publicationNumber": "1020260176421",
-      "applicationDate": "20250609",
-      "publicationDate": "20261216",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "고체 전해질, 이의 제조방법 및 이를 포함하는 전고체 전지",
-      "abstract": "본 발명은 화학식 1로 표시되고, Cu-Kα선(파장 1.54  Å)을 이용하여 step size 0.02°, 2.5°/min의 스캔 속도로 10° 내지 80°의 2θ 범위에서 X선 회절 분석방법으로 측정한 XRD 스펙트럼에 대하여, 13.5° 내지 20° 또는 33° 내지 37°의 2θ 범위에서 피크가 존재하는 것인 고체 전해질, 이의 제조방법 및 이를 포함하는 전고체 전지에 관한 것이다.",
-      "ipc": "H01M 10/0562|H01M 10/052",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "전고체"
-          ],
-          "abstractHits": [
-            "전고체"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260176421",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260176421의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-16",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "전기차·배터리"
-      ],
-      "outsideBeatCoApplicants": [
-        "한양대학교 산학협력단"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 70,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [
-        {
-          "publicationNumber": "1020260169153",
-          "title": "고체 전해질, 이의 제조방법, 고체 전해질막 및 이를 포함하는 전고체 전지",
-          "companies": [
-            "LG화학"
-          ],
-          "publicationDate": "20261127",
-          "titleSimilarity": 0.857
-        },
-        {
-          "publicationNumber": "1020260176420",
-          "title": "고체 전해질 및 이를 포함하는 전고체 전지",
-          "companies": [
-            "기아",
-            "현대자동차"
-          ],
-          "publicationDate": "20261216",
-          "titleSimilarity": 0.667
-        },
-        {
-          "publicationNumber": "1020260178007",
-          "title": "복합 음극, 이의 제조방법 및 이를 포함하는 전고체 전지",
-          "companies": [
-            "기아",
-            "현대자동차"
-          ],
-          "publicationDate": "20261222",
-          "titleSimilarity": 0.5
-        }
-      ],
       "priority": 4
     },
     {
@@ -9815,7 +9914,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "포스코"
       ],
@@ -9881,7 +9981,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -10108,14 +10208,15 @@
       "firstObservedAt": "2026-12-28",
       "initialBaseline": false,
       "historicalBackfill": false,
-      "freshObservation": true,
-      "observationNote": "새로 관측한 공개공보(최초 출원·단독 아님)",
+      "freshObservation": false,
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260179450\" \"LG화학\"",
         "articles": []
       },
       "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "LG화학"
       ],
@@ -10182,7 +10283,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -10411,7 +10512,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -10607,7 +10708,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "금호타이어"
       ],
@@ -10666,7 +10768,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "두산에너빌리티"
       ],
@@ -10734,8 +10837,9 @@
       "initialBaseline": false,
       "historicalBackfill": true,
       "freshObservation": false,
-      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "weeklyGroup": true,
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "솔루스첨단소재"
       ],
@@ -11141,6 +11245,126 @@
       "priority": 24
     },
     {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "한국과학기술원"
+      ],
+      "applicationNumber": "1020250079552",
+      "publicationNumber": "1020260179573",
+      "applicationDate": "20250617",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "자율주행 차량 제어 장치 및 방법",
+      "abstract": "실시예에 따르면, 하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 차량으로서, 상기 프로세서는, 센서부에서 생성한 객체 인지 정보 및 내비게이션 시스템에서 제공하는 내비게이션 정보를 기반으로 주행 환경에 대한 제1특징 데이터를 산출하고, 상기 제1특징 데이터를 기반으로 주행 상황에 따른 태스크별 차량의 행동 수행을 위한 의사결정 로직을 실행하고, 이를 기반으로 잠재적 경로 정보를 포함하는 제2특징 데이터를 산출하며, 상기 제1특징 데이터 및 상기 제2특징 데이터를 기반으로 차량 제어 신호를 산출하여 차량의 거동을 제어하는 자율주행 차량 제어 장치를 제공한다.",
+      "ipc": "B60W 60/00|B60W 40/02|B60W 50/14|B60W 40/10|B60K 35/22|B60K 35/50",
+      "themes": [
+        {
+          "theme": "자율주행·SDV",
+          "titleHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ],
+          "abstractHits": [
+            "자율주행",
+            "자율 주행",
+            "차량제어",
+            "차량 제어"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179573",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179573의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179573\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "자율주행·SDV"
+      ],
+      "outsideBeatCoApplicants": [
+        "한국과학기술원"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 80,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [
+        {
+          "publicationNumber": "1020260179572",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261228",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260175845",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261215",
+          "titleSimilarity": 1.0
+        },
+        {
+          "publicationNumber": "1020260174790",
+          "title": "자율주행 차량 제어 장치 및 방법",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261210",
+          "titleSimilarity": 1.0
+        }
+      ],
+      "priority": 25
+    },
+    {
       "company": "HD현대일렉트릭",
       "applicants": [
         "한국수력원자력 주식회사",
@@ -11205,7 +11429,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 25
+      "priority": 26
     },
     {
       "company": "SK이노베이션",
@@ -11251,7 +11475,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -11309,75 +11533,6 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 26
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "연세대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250070692",
-      "publicationNumber": "1020260173418",
-      "applicationDate": "20250529",
-      "publicationDate": "20261208",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "온도 감응형 복사 냉각용 적층체 및 이를 포함하는 복사 냉각 소재",
-      "abstract": "본 발명은 도체를 포함하는 반사층; 상기 반사층 상에 형성되고 공진 흡수(resonant absorption) 영역을 갖는 부도체를 포함하는 분리층; 및 상기 분리층 상에 형성되고 써모크로믹(thermochromic) 소재를 포함하는 굴절률 변화층을 포함하는, 온도 감응형 복사 냉각용 적층체, 및 이를 포함하는 복사 냉각 소재에 관한 것이다.",
-      "ipc": "F25B 23/00|F28F 13/18|F28F 21/06|C03C 17/34|G02B 5/08",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260173418",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260173418의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-09",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [
-        "연세대학교 산학협력단"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 70,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
       "priority": 27
     },
     {
@@ -11460,36 +11615,35 @@
     {
       "company": "포스코",
       "applicants": [
-        "주식회사 포스코",
-        "한화오션 주식회사"
+        "주식회사 포스코"
       ],
-      "applicationNumber": "1020260228327",
-      "publicationNumber": "1020260166610",
-      "applicationDate": "20261116",
-      "publicationDate": "20261123",
+      "applicationNumber": "1020250078840",
+      "publicationNumber": "1020260178811",
+      "applicationDate": "20250616",
+      "publicationDate": "20261223",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "강재 표면 결함 검사장치, 방법 및 비일시성의 컴퓨터 판독 가능 기록 매체",
-      "abstract": "본 발명의 일 실시예에 따르면 강재 표면에 발생한 결함을 검사하는 장치에 있어서, 상기 강재를 수평 이동시키기 위한 롤링장치와, 상기 강재의 이동 속도를 감지하는 엔코더와, 상기 강재 표면의 상부 및 하부 방향에서 검사 대상 부위에 조명광을 조사하는 조명수단, 및 적어도 한 개 이상으로 마련되고 강재의 상면 및 하면을 촬영하는 촬영 수단을 포함하고, 상기 강재 표면의 두께에 따라 상기 조명수단의 각도를 조정하는 것을 특징으로 한다.",
-      "ipc": "G01N 21/956|G01N 21/88|G06T 7/00",
+      "title": "벨트컨베이어 시스템의 낙광 방지 장치 및 벨트컨베이어 시스템",
+      "abstract": "벨트컨베이어 시스템의 낙광 방지 장치 및 벨트컨베이어 시스템에 관하여 개시한다. 일 실시예에 따르는 벨트컨베이어 시스템의 낙광 방지 장치는 제1 벨트컨베이어와, 제1 벨트컨베이어와 이격 배치된 제2 벨트컨베이어를 포함하는 벨트컨베이어 시스템의 낙광 방지 장치로서, 제1 벨트컨베이어로 이송된 원료를 투입 받는 어퍼 슈트, 어퍼 슈트와 상하방향으로 분리 배치되고, 어퍼 슈트에서 낙하한 원료를 실어 제2 벨트컨베이어로 이송하며, 원료 편적 방지용 그루브를 갖는 피더 슈트, 및 어퍼 슈트와 피더 슈트를 연결하는 플렉시블 연결부를 포함한다.",
+      "ipc": "B65G 47/19|B65G 47/44|B65G 11/08|B65G 11/20",
       "themes": [],
       "priorityScore": 20,
       "themeMatched": false,
       "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166610",
+      "lookupNumber": "1020260178811",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260166610의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260178811의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
       "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
+      "firstObservedAt": "2026-12-25",
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
@@ -11502,19 +11656,13 @@
       "investigativeThemes": [
         "관련 출입처 기술·세부 활용처 확인"
       ],
-      "outsideBeatCoApplicants": [
-        "한화오션 주식회사"
-      ],
-      "officialApplicantCount": 2,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
+      "outsideBeatCoApplicants": [],
+      "officialApplicantCount": 1,
+      "jointApplicantGroup": false,
+      "crossOrganizationLead": false,
       "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 61,
+      "partnerQuestions": [],
+      "newsroomScore": 41,
       "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
       "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
       "priorFullTitleCheck": {
@@ -11560,7 +11708,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260177265\" \"HD현대오일뱅크\"",
@@ -11642,7 +11790,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "대한전선"
       ],
@@ -11769,7 +11918,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -11838,7 +11987,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -11959,7 +12108,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "LS전선"
       ],
@@ -12018,7 +12168,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -12440,6 +12590,90 @@
       "priority": 43
     },
     {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "서울대학교산학협력단"
+      ],
+      "applicationNumber": "1020250080066",
+      "publicationNumber": "1020260179651",
+      "applicationDate": "20250618",
+      "publicationDate": "20261228",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "전기차 충전을 위한 배터리 사전 냉각 방법 및 그 시스템",
+      "abstract": "전기차 충전을 위한 배터리 사전 냉각 방법 및 그 시스템이 개시된다.  본 발명의 실시예에 따른 전기차 충전을 위한 배터리 사전 냉각 방법은, a) 네비게이션의 목적지로 충전소가 입력되면 실시간 상태정보를 수집하여 배터리 현재 내재 열량, 배터리 여유 냉각 시간, 및 운전자 충전소 예상 소비 시간을 계산하는 단계; b) 배터리 관리 목표 열량에서 상기 배터리 현재 내재 열량을 뺀 값을 충전소 최대 전류 충전 시 배터리 발열량에서 현재 여유 냉각 성능을 뺀 값으로 나누어 배터리 여유 냉각 시간(T1)을 계산하는 단계; c) 상기 배터리 여유 냉각 시간(T1)에서 상기 운전자의 충전소 예상 소비 시간(T2)과 예상 충전시간(T3) 중 작은 시간 값(min)을 차감하여 사전 냉각 판단 시간(Ta)을 도출하는 단계; 및 d) 상기 사전 냉각 판단 시간(Ta)이 음수일 때의 절대값을 충전소 도착 시간(Tb)과 비교하여 작은 값을 기준으로 충전소 도작 전에 상기 열에너지시스템의 여유 냉각성능을 이용한 배터리 사전 냉각을 제어하는 단계;를 포함한다.",
+      "ipc": "B60L 58/26|B60L 58/12|F25B 41/31|B60H 1/32",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [
+            "배터리"
+          ],
+          "abstractHits": [
+            "배터리",
+            "배터리 관리"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260179651",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260179651의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": false,
+      "firstObservedAt": "2026-12-29",
+      "initialBaseline": false,
+      "historicalBackfill": true,
+      "freshObservation": false,
+      "observationNote": "직전 스냅샷 이전 공개 공보를 뒤늦게 수집(신규 공개 아님)",
+      "pressCoverage": {
+        "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
+        "query": "\"1020260179651\" \"기아\"",
+        "articles": []
+      },
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "전기차·배터리"
+      ],
+      "outsideBeatCoApplicants": [
+        "서울대학교산학협력단"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 70,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [],
+      "priority": 44
+    },
+    {
       "company": "HD현대일렉트릭",
       "applicants": [
         "한국수력원자력 주식회사",
@@ -12504,7 +12738,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 44
+      "priority": 45
     },
     {
       "company": "SK이노베이션",
@@ -12552,7 +12786,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260175243\" \"SK이노베이션\"",
@@ -12606,105 +12840,6 @@
           "titleSimilarity": 0.5
         }
       ],
-      "priority": 45
-    },
-    {
-      "company": "기아",
-      "applicants": [
-        "현대자동차주식회사",
-        "기아 주식회사",
-        "국립부경대학교 산학협력단"
-      ],
-      "applicationNumber": "1020250068756",
-      "publicationNumber": "1020260172516",
-      "applicationDate": "20250527",
-      "publicationDate": "20261207",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "전고체 전지용 음극 활물질 및 이를 포함하는 전고체 전지",
-      "abstract": "본 발명은 다공성 흑연 입자 및 상기 흑연 입자의 외부 표면 및 내부 기공 표면 상에 형성되며, 실리콘을 포함하는 코팅층을 포함하며, 상기 식 1을 만족하는 것을 특징으로 하는 전고체 전지용 음극 활물질과 상기 전고체 전지용 음극 활물질을 포함하는 전고체 전지용 음극 및 전고체 전지, 그리고 상기 전고체 전지용 음극 활물질의 제조방법에 관한 것이다.",
-      "ipc": "H01M 4/36|H01M 4/587|H01M 4/38|H01M 10/0562|H01M 4/133|H01M 4/134|H01M 10/0525|C01B 33/02|C01B 32/05|C01B 32/20|H01M 4/02",
-      "themes": [
-        {
-          "theme": "전기차·배터리",
-          "titleHits": [
-            "전고체"
-          ],
-          "abstractHits": [
-            "전고체"
-          ]
-        }
-      ],
-      "priorityScore": 60,
-      "themeMatched": true,
-      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260172516",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260172516의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-12-09",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "기아",
-        "현대자동차"
-      ],
-      "sourceRecordCount": 2,
-      "investigativeThemes": [
-        "전기차·배터리"
-      ],
-      "outsideBeatCoApplicants": [
-        "국립부경대학교 산학협력단"
-      ],
-      "officialApplicantCount": 3,
-      "jointApplicantGroup": true,
-      "crossOrganizationLead": true,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [
-        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
-        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
-        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
-      ],
-      "newsroomScore": 70,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [
-        {
-          "publicationNumber": "1020260172517",
-          "title": "전고체 전지용 음극 활물질 및 이를 포함하는 전고체 전지",
-          "companies": [
-            "기아",
-            "현대자동차"
-          ],
-          "publicationDate": "20261207",
-          "titleSimilarity": 1.0
-        },
-        {
-          "publicationNumber": "1020260173970",
-          "title": "리튬 이차 전지용 음극 및 이를 포함하는 리튬 이차 전지",
-          "companies": [
-            "SK이노베이션"
-          ],
-          "publicationDate": "20261208",
-          "titleSimilarity": 0.429
-        }
-      ],
       "priority": 46
     },
     {
@@ -12753,7 +12888,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "현대모비스"
       ],
@@ -12788,37 +12924,38 @@
       "applicants": [
         "주식회사 포스코"
       ],
-      "applicationNumber": "1020250078840",
-      "publicationNumber": "1020260178811",
-      "applicationDate": "20250616",
-      "publicationDate": "20261223",
+      "applicationNumber": "1020250074464",
+      "publicationNumber": "1020260176168",
+      "applicationDate": "20250609",
+      "publicationDate": "20261216",
       "registrationDate": null,
       "registerStatus": "공개",
-      "title": "벨트컨베이어 시스템의 낙광 방지 장치 및 벨트컨베이어 시스템",
-      "abstract": "벨트컨베이어 시스템의 낙광 방지 장치 및 벨트컨베이어 시스템에 관하여 개시한다. 일 실시예에 따르는 벨트컨베이어 시스템의 낙광 방지 장치는 제1 벨트컨베이어와, 제1 벨트컨베이어와 이격 배치된 제2 벨트컨베이어를 포함하는 벨트컨베이어 시스템의 낙광 방지 장치로서, 제1 벨트컨베이어로 이송된 원료를 투입 받는 어퍼 슈트, 어퍼 슈트와 상하방향으로 분리 배치되고, 어퍼 슈트에서 낙하한 원료를 실어 제2 벨트컨베이어로 이송하며, 원료 편적 방지용 그루브를 갖는 피더 슈트, 및 어퍼 슈트와 피더 슈트를 연결하는 플렉시블 연결부를 포함한다.",
-      "ipc": "B65G 47/19|B65G 47/44|B65G 11/08|B65G 11/20",
+      "title": "수직 스핀들 교체장치 및 수직 스핀들 교체방법",
+      "abstract": "수직 스핀들 교체장치 및 수직 스핀들 교체방법에 관하여 개시한다. 일 실시예에 따르는 수직 스핀들 교체장치는 본체, 본체에 연결되며 수직 스핀들을 세워 고정하는 클램프, 본체의 길이방향을 따라 이동하여 위치 조절이 가능하며 수직 스핀들의 고정 시 본체의 수평을 유지시키는 무게추, 및 무게추를 이동시키는 무게추 무빙 유닛을 포함하며, 고소작업에 따른 작업자의 낙하 사고를 방지하고, 중량물 취급에 따른 작업자의 각종 안전 사고를 예방하며, 생산성 및 제품 품질을 향상시킬 수 있다.",
+      "ipc": "B21B 28/02|B21B 35/14",
       "themes": [],
       "priorityScore": 20,
       "themeMatched": false,
       "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
       "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
       "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260178811",
+      "lookupNumber": "1020260176168",
       "status": "공개된 특허 문헌: 기술 방향 취재 후보",
       "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
       "questions": [
-        "공개번호 1020260178811의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개번호 1020260176168의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
         "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
         "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
         "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
       ],
       "scoopConfirmed": false,
       "previouslyObserved": true,
-      "firstObservedAt": "2026-12-25",
+      "firstObservedAt": "2026-12-16",
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "포스코"
       ],
@@ -12841,66 +12978,6 @@
       },
       "relatedRecent": [],
       "priority": 48
-    },
-    {
-      "company": "대한전선",
-      "applicants": [
-        "대한전선 주식회사"
-      ],
-      "applicationNumber": "1020250062722",
-      "publicationNumber": "1020260166394",
-      "applicationDate": "20250514",
-      "publicationDate": "20261123",
-      "registrationDate": null,
-      "registerStatus": "공개",
-      "title": "임시 단말 접속함",
-      "abstract": "본 발명은 전력 케이블의 포설의 중장기적으로 소요되는 경우를 대비하여, 임시로 전력 케이블의 단말을 접속 처리하고, 전력 케이블의 전기적 성능 시험을 가능하게 하는 임시 단말 접속함에 관한 것이다.  본 발명에 따른 임시 단말 접속함은, 전기적 성능 확보 및 기계적 강도를 제공하고, 내부 중심전극을 통해 전력 케이블의 도체와 체결되고 외부 접지전극을 통해 하부 보호관의 플랜지와 체결되고, 상기 중심전극과 접지전극을 인서트 삽입 방식으로 절연물과 함께 성형되는 제1 절연물로서의 부싱 절연물; 전계 집중을 완화하여 절연 파괴 및 부분 방전을 방지하도록 상기 부싱 절연물과 소정의 계면압으로 맞닿는 제2 절연물로서의 스트레스 콘; 상기 부싱 절연물의 외부에 씌워져 상기 부싱 절연물을 보호하고, 접지 전극이 되는 케이스; 및 상기 케이스의 플랜지와 체결되고, 전력 케이블의 금속 시스에 전기적으로 연결되는 하부 보호관;을 포함하여 이루어질 수 있다.",
-      "ipc": "H02G 15/06|H02G 15/04|H02G 15/18",
-      "themes": [],
-      "priorityScore": 20,
-      "themeMatched": false,
-      "classificationStatus": "기존 기술사전에 없음 · 공동출원인/초록 검토",
-      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
-      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
-      "lookupNumber": "1020260166394",
-      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
-      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
-      "questions": [
-        "공개번호 1020260166394의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
-        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
-        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
-        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
-      ],
-      "scoopConfirmed": false,
-      "previouslyObserved": true,
-      "firstObservedAt": "2026-11-25",
-      "initialBaseline": false,
-      "historicalBackfill": false,
-      "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
-      "reusedFromPriorVerifiedSnapshot": true,
-      "coveredCompanies": [
-        "대한전선"
-      ],
-      "sourceRecordCount": 1,
-      "investigativeThemes": [
-        "관련 출입처 기술·세부 활용처 확인"
-      ],
-      "outsideBeatCoApplicants": [],
-      "officialApplicantCount": 1,
-      "jointApplicantGroup": false,
-      "crossOrganizationLead": false,
-      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
-      "partnerQuestions": [],
-      "newsroomScore": 36,
-      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
-      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
-      "priorFullTitleCheck": {
-        "status": "미검색",
-        "matches": []
-      },
-      "relatedRecent": [],
-      "priority": 49
     },
     {
       "company": "현대제철",
@@ -12937,7 +13014,8 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이미 관측된 공개공보",
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
       "coveredCompanies": [
         "현대제철"
       ],
@@ -12959,7 +13037,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 50
+      "priority": 49
     },
     {
       "company": "LG화학",
@@ -13004,7 +13082,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "reusedFromPriorVerifiedSnapshot": true,
       "weeklyGroup": true,
       "coveredCompanies": [
@@ -13056,7 +13134,7 @@
           "titleSimilarity": 0.444
         }
       ],
-      "priority": 51
+      "priority": 50
     },
     {
       "company": "롯데케미칼",
@@ -13101,7 +13179,7 @@
       "initialBaseline": false,
       "historicalBackfill": false,
       "freshObservation": false,
-      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "observationNote": "월요일 묶음 결과 유지(이번 실행 신규 조회 아님)",
       "pressCoverage": {
         "status": "번호 직접 검색 결과 미발견: 미보도 의미 아님",
         "query": "\"1020260168360\" \"롯데케미칼\"",
@@ -13150,7 +13228,7 @@
           "titleSimilarity": 0.429
         }
       ],
-      "priority": 52
+      "priority": 51
     },
     {
       "company": "한화솔루션",
@@ -13238,7 +13316,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 53
+      "priority": 52
     },
     {
       "company": "LS전선",
@@ -13308,7 +13386,7 @@
           "titleSimilarity": 1.0
         }
       ],
-      "priority": 54
+      "priority": 53
     },
     {
       "company": "현대위아",
@@ -13385,18 +13463,9 @@
           ],
           "publicationDate": "20261201",
           "titleSimilarity": 1.0
-        },
-        {
-          "publicationNumber": "1020260166406",
-          "title": "스크롤 압축기",
-          "companies": [
-            "현대위아"
-          ],
-          "publicationDate": "20261123",
-          "titleSimilarity": 1.0
         }
       ],
-      "priority": 55
+      "priority": 54
     },
     {
       "company": "금호타이어",
@@ -13456,7 +13525,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 56
+      "priority": 55
     },
     {
       "company": "두산에너빌리티",
@@ -13516,7 +13585,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 57
+      "priority": 56
     },
     {
       "company": "한국타이어앤테크놀로지",
@@ -13576,7 +13645,7 @@
         "matches": []
       },
       "relatedRecent": [],
-      "priority": 58
+      "priority": 57
     },
     {
       "company": "현대모비스",
@@ -13659,6 +13728,115 @@
           "titleSimilarity": 0.5
         }
       ],
+      "priority": 58
+    },
+    {
+      "company": "기아",
+      "applicants": [
+        "현대자동차주식회사",
+        "기아 주식회사",
+        "한양대학교 산학협력단"
+      ],
+      "applicationNumber": "1020250075109",
+      "publicationNumber": "1020260176421",
+      "applicationDate": "20250609",
+      "publicationDate": "20261216",
+      "registrationDate": null,
+      "registerStatus": "공개",
+      "title": "고체 전해질, 이의 제조방법 및 이를 포함하는 전고체 전지",
+      "abstract": "본 발명은 화학식 1로 표시되고, Cu-Kα선(파장 1.54  Å)을 이용하여 step size 0.02°, 2.5°/min의 스캔 속도로 10° 내지 80°의 2θ 범위에서 X선 회절 분석방법으로 측정한 XRD 스펙트럼에 대하여, 13.5° 내지 20° 또는 33° 내지 37°의 2θ 범위에서 피크가 존재하는 것인 고체 전해질, 이의 제조방법 및 이를 포함하는 전고체 전지에 관한 것이다.",
+      "ipc": "H01M 10/0562|H01M 10/052",
+      "themes": [
+        {
+          "theme": "전기차·배터리",
+          "titleHits": [
+            "전고체"
+          ],
+          "abstractHits": [
+            "전고체"
+          ]
+        }
+      ],
+      "priorityScore": 60,
+      "themeMatched": true,
+      "classificationStatus": "기술 키워드 일치 · 별도 원문 검증 필요",
+      "source": "KIPRISPlus 특허·실용 공개·등록공보 API",
+      "sourceLookup": "https://plus.kipris.or.kr/eng/data/service/DBII_000000000000001/view.do?menuNo=300100&subTab=SC001",
+      "lookupNumber": "1020260176421",
+      "status": "공개된 특허 문헌: 기술 방향 취재 후보",
+      "notProven": "실제 제품화·양산·인허가·특허등록/독점권·미보도·단독 여부 미확인",
+      "questions": [
+        "공개번호 1020260176421의 제1항에서 확인할 수 있는 핵심 구성과 해당 문구는 무엇인가?",
+        "공개 서지정보에 기재된 우선권·관련 출원·해외 패밀리 번호를 확인해 줄 수 있는가?",
+        "이 기술의 제품·설비 적용을 이미 공개한 회사 발표가 있다면 발표일과 공개 URL은 무엇인가?",
+        "종전 회사 발표와 달라진 내용이 공개 문헌에 있다면 문서 번호와 해당 부분은 어디인가?"
+      ],
+      "scoopConfirmed": false,
+      "previouslyObserved": true,
+      "firstObservedAt": "2026-12-16",
+      "initialBaseline": false,
+      "historicalBackfill": false,
+      "freshObservation": false,
+      "observationNote": "이전 검증 공개공보 유지(이번 실행 신규 조회 아님)",
+      "reusedFromPriorVerifiedSnapshot": true,
+      "coveredCompanies": [
+        "기아",
+        "현대자동차"
+      ],
+      "sourceRecordCount": 2,
+      "investigativeThemes": [
+        "전기차·배터리"
+      ],
+      "outsideBeatCoApplicants": [
+        "한양대학교 산학협력단"
+      ],
+      "officialApplicantCount": 3,
+      "jointApplicantGroup": true,
+      "crossOrganizationLead": true,
+      "partnerStatus": "공동출원 명의만 확인 · 역할/사업화/협업 계약 미확인",
+      "partnerQuestions": [
+        "출입처 외 공동출원인 각각이 담당한 효소·소재·공정·차량 적용 기술은 무엇인가?",
+        "특허의 청구항이 폐차 재료의 실제 재생·신차 적용을 설명하는가, 연구 단계인가?",
+        "양산 적용 시점·공급 계약 및 기존 유사 기술과의 차이·선행 보도는 확인됐는가?"
+      ],
+      "newsroomScore": 70,
+      "techNoveltyStatus": "특허 청구항·기존 기술과의 실질 차이 미확인",
+      "commercialStatus": "기업 직접 확인 전 제품화·양산·수주 미확인",
+      "priorFullTitleCheck": {
+        "status": "미검색",
+        "matches": []
+      },
+      "relatedRecent": [
+        {
+          "publicationNumber": "1020260169153",
+          "title": "고체 전해질, 이의 제조방법, 고체 전해질막 및 이를 포함하는 전고체 전지",
+          "companies": [
+            "LG화학"
+          ],
+          "publicationDate": "20261127",
+          "titleSimilarity": 0.857
+        },
+        {
+          "publicationNumber": "1020260176420",
+          "title": "고체 전해질 및 이를 포함하는 전고체 전지",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261216",
+          "titleSimilarity": 0.667
+        },
+        {
+          "publicationNumber": "1020260178007",
+          "title": "복합 음극, 이의 제조방법 및 이를 포함하는 전고체 전지",
+          "companies": [
+            "기아",
+            "현대자동차"
+          ],
+          "publicationDate": "20261222",
+          "titleSimilarity": 0.5
+        }
+      ],
       "priority": 59
     },
     {
@@ -13729,5 +13907,5 @@
       "priority": 60
     }
   ],
-  "unshown": 701
+  "unshown": 678
 }
