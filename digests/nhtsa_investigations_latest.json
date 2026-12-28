@@ -42,9 +42,9 @@
       "sourceFingerprintVersion": 1,
       "sourceFingerprint": "c70f6b3024b1f399614a43b49aa2057bb7f0d9592e6c8df5bfed32a4f81784ab",
       "firstSeenInRadar": "2026-12-25T14:50:20+09:00",
-      "observationState": "first_observed_in_this_radar",
-      "sourceContentChanged": null,
-      "changeComparisonStatus": "baseline_required",
+      "observationState": "previously_observed",
+      "sourceContentChanged": false,
+      "changeComparisonStatus": "compared",
       "changeIsNewPublicationVerified": false,
       "changeVerifiedFromTwoOfficialSnapshots": false,
       "changeEvidenceIsNotNewPublicAnnouncement": true,
@@ -1603,69 +1603,6 @@
       "sourceFingerprintVersion": 1,
       "sourceFingerprint": "47948ebec07b61aadea246e09f40a87c6b76b693eab396b2797bd2786ee74b5d",
       "firstSeenInRadar": "2026-10-13T15:12:59+09:00",
-      "observationState": "previously_observed",
-      "sourceContentChanged": false,
-      "changeComparisonStatus": "compared",
-      "changeIsNewPublicationVerified": false,
-      "changeVerifiedFromTwoOfficialSnapshots": false,
-      "changeEvidenceIsNotNewPublicAnnouncement": true,
-      "substantiveChangeDetails": null
-    },
-    {
-      "actionNumber": "EA25003",
-      "make": "HONDA",
-      "model": "RIDGELINE",
-      "modelYear": "2017",
-      "component": "BACK OVER PREVENTION",
-      "manufacturer": "Honda (American Honda Motor Co.)",
-      "openedDate": "20250211",
-      "closedDate": "20260918",
-      "recallCampaign": "",
-      "subject": "Rear-View Camera Failure",
-      "summary": "On November 23, 2022, American Honda Motor Co. (Honda) filed recall 22V-867 to address a loss of the Rear-View Camera (RVC) function in model year (MY) 2017-2019 Honda Ridgeline vehicles. On May 3, 2024 Honda filed another recall, 24V-321, relating to the loss of the RVC function in MY 2020-2024 Honda Ridgeline vehicles. The production parts recalled under 24V-321 and the parts used for the remedy in 22V-867 used the same supplier and materials for critical components in the RVC wire harness. As such, on June 26, 2024, ODI opened Recall Query RQ24011 to investigate the long-term suitability of the remedy in recall 22V-867. After receiving 14 total reports of RVC wire harness failures in vehicles that received the remedy for recall 22V-867, NHTSA upgraded the RQ investigation to this Engineering Analysis (EA25003) to further assess these failures. Recall 22V-867 states that the RVC wire h",
-      "coveredIssuerRelation": "혼다코리아 관련(미국 판매차)",
-      "sourceUrl": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
-      "sourceDataset": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
-      "recallLinked": false,
-      "longRunningOpenReferenceOnly": false,
-      "publicationDateForSourceChangeVerified": false,
-      "discoveryType": "official_us_investigation_closed",
-      "officialEventDate": "20260918",
-      "caution": "미국 NHTSA 조사 기록. 종결은 결함 없음 판정이 아니며 결함 확정·국내 판매 모델 동일성·국내 리콜/단독 아님",
-      "vehicles": [
-        {
-          "make": "HONDA",
-          "model": "RIDGELINE",
-          "modelYear": "2017",
-          "manufacturer": "Honda (American Honda Motor Co.)",
-          "component": "BACK OVER PREVENTION"
-        },
-        {
-          "make": "HONDA",
-          "model": "RIDGELINE",
-          "modelYear": "2018",
-          "manufacturer": "Honda (American Honda Motor Co.)",
-          "component": "BACK OVER PREVENTION"
-        },
-        {
-          "make": "HONDA",
-          "model": "RIDGELINE",
-          "modelYear": "2019",
-          "manufacturer": "Honda (American Honda Motor Co.)",
-          "component": "BACK OVER PREVENTION"
-        }
-      ],
-      "officialEventDates": [
-        {
-          "openedDate": "20250211",
-          "closedDate": "20260918"
-        }
-      ],
-      "recallCampaigns": [],
-      "eventDateConflict": false,
-      "sourceFingerprintVersion": 1,
-      "sourceFingerprint": "11c4e7e14c8e519e2021b6bf01f19c50bfd64f7c7a8782e82c9b3b2e0109198a",
-      "firstSeenInRadar": "2026-10-17T17:08:38+09:00",
       "observationState": "previously_observed",
       "sourceContentChanged": false,
       "changeComparisonStatus": "compared",
@@ -5492,7 +5429,7 @@
       "substantiveChangeDetails": null
     }
   ],
-  "generatedAt": "2026-12-25T14:50:20+09:00",
+  "generatedAt": "2026-12-28T15:05:05+09:00",
   "sourceUrl": "https://static.nhtsa.gov/odi/ffdd/inv/FLAT_INV.zip",
   "scope": "US ODI formal opened investigations among matched marques, not recalls or complaint allegation totals",
   "lookbackDays": 100,
@@ -5500,7 +5437,7 @@
   "domesticModelApplicabilityVerified": false,
   "verifiedPublicationDateForSourceUpdates": false,
   "historicalOpenFirstSeenIsNotNewInvestigation": true,
-  "newlyObserved": 1,
+  "newlyObserved": 0,
   "changedObserved": 0,
   "longRunningOpenBackgroundCount": 13,
   "historicalOpenSubstantiveDeltaCount": 0,
