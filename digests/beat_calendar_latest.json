@@ -1,16 +1,16 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-28T16:54:25+09:00",
+ "generatedAt": "2026-12-29T07:23:59+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-26",
-  "to": "2028-02-01"
+  "from": "2026-12-27",
+  "to": "2028-02-02"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
   "filings": 6,
-  "past": 14,
+  "past": 12,
   "undated": 0,
   "pending": 0
  },
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 20
+   "matched": 18
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 0,
-   "cached": 20,
+   "cached": 18,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -828,32 +828,6 @@
    "time": "14:00",
    "quote": "일시 및 장소 일시 2026-11-19 14:00 장소 여의도 금융투자교육원",
    "purpose": "한국투자증권 Corporate Day 참가",
-   "parser": 2
-  },
-  {
-   "rcept": "20261113801121",
-   "company": "두산에너빌리티",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-13",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113801121",
-   "date": "2026-11-16",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-16 09:00 장소 홍콩, 싱가포르 2.",
-   "purpose": "해외 컨퍼런스 참석",
-   "parser": 2
-  },
-  {
-   "rcept": "20261113800515",
-   "company": "세아제강",
-   "kind": "IR",
-   "report": "기업설명회(IR)개최(안내공시)",
-   "filed": "2026-11-13",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261113800515",
-   "date": "2026-11-17",
-   "time": "09:00",
-   "quote": "일시 및 장소 일시 2026-11-17 09:00 장소 - 2. 참가 대상자",
-   "purpose": "국내 NDR(Non-Deal Roadshow) 개최",
    "parser": 2
   }
  ],
