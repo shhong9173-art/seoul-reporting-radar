@@ -1,40 +1,6 @@
 {
-  "generatedAt": "2026-12-28T12:33:05.471470+00:00",
+  "generatedAt": "2026-12-28T12:56:13.533636+00:00",
   "items": [
-    {
-      "kind": "전략 변화",
-      "score": 97,
-      "headline": "한화솔루션, 사업재편 본격화…줄이는 사업·키우는 사업은",
-      "why": "한 회사에서 서로 다른 사업 신호가 동시에 움직여 단일 뉴스보다 전략 변화로 볼 근거가 있는 후보.",
-      "lines": [
-        "최근 30일 가격·원가, 기술·상용화, 사업재편, 생산 신호가 동시에 확인됨",
-        "newstopkorea.com: 한화솔루션, 8兆 투자 후유증…美 대출 재무약정 미충족",
-        "asiatoday.co.kr: 한화솔루션, 美 태양광 공급망 재편 수혜 기대…셀 생산기지 부각",
-        "기존 사업계획·공시 수치와 실제 투자·생산·수주 흐름을 대조",
-        "경쟁사 두산에너빌리티와 투자·생산·수주 속도를 비교"
-      ],
-      "questions": [
-        "기존 중장기 계획에서 무엇이 실제로 달라졌나?",
-        "경쟁사와 비교해 무엇이 다른가?",
-        "투자 확대가 매출·생산능력·수익성으로 이어지는가?"
-      ],
-      "company": "한화솔루션",
-      "category": "재생에너지",
-      "numbers": [
-        "622억원"
-      ],
-      "sources": [
-        "newstopkorea.com",
-        "asiatoday.co.kr",
-        "thetracker.co.kr"
-      ],
-      "competitors": [
-        "두산에너빌리티"
-      ],
-      "global": [],
-      "qualityGate": "pass",
-      "qualityReason": "숫자·복수 근거·사업 변화·제목의 주장까지 모두 근거로 확인된 후보"
-    },
     {
       "kind": "전략 변화",
       "score": 95,
@@ -111,6 +77,43 @@
               "krw": "약 486억원"
             }
           ]
+        },
+        {
+          "title": "UK's Harbour Energy to exit Indonesia after $120 million sale",
+          "url": "https://www.reuters.com/business/energy/uks-harbour-energy-exit-indonesia-after-120-million-sale-2026-12-23/",
+          "published": "2026-12-23T08:33:00+09:00",
+          "sourceName": "Reuters",
+          "category": "글로벌",
+          "global": true,
+          "globalSource": "출입처·외신 Reuters 철강·전력·에너지",
+          "summary": "Oil and gas producer Harbour Energy said on Wednesday ​it has agreed to sell ‌its interests in three Andaman Sea licences to South Korea's Posco ​International Corp for $120 million in ​cash, marking ...",
+          "globalScore": 55,
+          "koTitle": "영국 하브러 에너지, 인도네시아서 1억2000만달러에 철수",
+          "koSummary": "석유 및 가스 생산업체 하브러 에너지, 1억2000만달러에 포스코인터내셔널에 안담만해 3개 해상 면허 지분 매각 합의",
+          "translationStatus": "translated_ai",
+          "globalWhy": "출입처 관련 해외 보도",
+          "globalBeat": true,
+          "beatCompanies": [
+            "포스코"
+          ],
+          "globalPitch": false,
+          "translationVersion": 5,
+          "summaryTranslationStatus": "translated_ai",
+          "translationCacheUsed": false,
+          "numbersNotInSource": [],
+          "firstSeen": "2026-12-23T16:51:55+09:00",
+          "checkTerms": [],
+          "affiliateLead": [
+            "포스코인터내셔널"
+          ],
+          "titleCompanies": [],
+          "krw": [
+            {
+              "amount": "1억2000만달러",
+              "cur": "달러",
+              "krw": "약 1606억원"
+            }
+          ]
         }
       ],
       "qualityGate": "pass",
@@ -120,7 +123,7 @@
   "note": "오늘 파볼 것: 공시 미보도 숫자·전략 변화·글로벌→국내 연결을 우선 선별. 기사화 전 원문 확인 필요.",
   "qualityGate": {
     "input": 5,
-    "output": 2,
+    "output": 1,
     "rule": "구체적 숫자+복수 근거+사업 변화+제목 주장과 근거의 일치성+인과관계 검증"
   }
 }
