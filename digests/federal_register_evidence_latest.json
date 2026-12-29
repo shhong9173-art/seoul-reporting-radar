@@ -1,13 +1,11 @@
 {
-  "generatedAt": "2026-12-29T08:14:48+09:00",
-  "sourceGeneratedAt": "2026-12-29T08:14:43+09:00",
-  "status": "incomplete",
+  "generatedAt": "2026-12-30T08:16:15+09:00",
+  "sourceGeneratedAt": "2026-12-30T08:16:03+09:00",
+  "status": "checked",
   "checks": [
     {
       "sourceId": "2026-26339",
-      "status": "source_error",
-      "errorType": "ValueError",
-      "reason": "unexpected redirect"
+      "status": "body_checked"
     },
     {
       "sourceId": "2026-26207",
@@ -76,6 +74,53 @@
     }
   ],
   "items": [
+    {
+      "sourceId": "2026-26339",
+      "published": "2026-12-28",
+      "sourceUrl": "https://www.federalregister.gov/documents/2026/12/28/2026-26339/forged-steel-fluid-end-blocks-from-germany-notice-of-court-decision-not-in-harmony-with-the-final",
+      "bodyUrl": "https://www.federalregister.gov/documents/full_text/html/2026/12/28/2026-26339.html",
+      "title": "Forged Steel Fluid End Blocks From Germany: Notice of Court Decision Not in Harmony With the Final Determination of Antidumping Investigation; Notice of Amended Final Determination; Notice of Amended Order",
+      "status": "body_checked",
+      "bodySha256": "9a12495ff4bc75e2dccf402cd8bc9990e39f3da8ec54370d2cb760a746255367",
+      "companiesMentioned": [
+        "현대제철"
+      ],
+      "companyBlocks": {
+        "현대제철": 3
+      },
+      "evidence": [
+        {
+          "companies": [
+            "현대제철"
+          ],
+          "text": "Ellwood City Forge Co., et al. (Ellwood) appealed Commerce's Final Determination. On November 8, 2022, the CIT remanded the Final Determination to Commerce to remove its PMS adjustment in accordance with the decision of the U.S. Court of Appeals for the Federal Circuit (Federal Circuit) in Hyundai Steel and recalculate the dumping margin without the impermissible cost-based PMS adjustments. [ 3 ]",
+          "truncated": false
+        },
+        {
+          "companies": [
+            "현대제철"
+          ],
+          "text": "On March 14, 2023, Commerce issued its First Remand Redetermination, in which Commerce removed the particular market situation (PMS) adjustment from BGH's cost of production in accordance with Hyundai Steel and assigned BGH a recalculated dumping margin of zero. [ 4 ] On July 24, 2023, the CIT granted Commerce's request for a voluntary remand to examine the errors alleged by Ellwood. [ 5 ]",
+          "truncated": false
+        },
+        {
+          "companies": [
+            "현대제철"
+          ],
+          "text": "3. See Ellwood City Forge Co. v. United States, 600.F.Supp.3d 1281, 1302-03 (CIT 2022) (citing Hyundai Steel Co., Ltd. v. United States, 19 F.4th 1346, 1352 (Fed. Cir. 2021) ( Hyundai Steel )).",
+          "truncated": false
+        }
+      ],
+      "evidenceBlocksTotal": 3,
+      "bodyCompanyMentionVerified": true,
+      "sameEventPressCoverage": "not_checked",
+      "priorCoverageReview": null,
+      "confirmedScoop": false,
+      "companyImpactVerified": false,
+      "publicFactQuestion": "이 공식 공보에서 귀사가 명시된 항목과 적용 대상에 관해 이미 공개한 설명·정정 자료가 있습니까?",
+      "warning": "본문 기업명과 짧은 문맥만 확인. 세율·계약·효력·국내 영향·미보도는 별도 검증",
+      "rulesFingerprint": "cf28900ced625801"
+    },
     {
       "sourceId": "2026-26207",
       "published": "2026-12-23",
@@ -727,13 +772,11 @@
   "sourceSearchIncomplete": false,
   "heldDocuments": [],
   "unpublishedDocumentCount": 0,
-  "failedDocuments": 1,
+  "failedDocuments": 0,
   "unqueriedDocuments": 0,
-  "verifiedDocumentCount": 13,
+  "verifiedDocumentCount": 14,
   "reusedDocumentCount": 13,
-  "companyMentionDocumentCount": null,
+  "companyMentionDocumentCount": 12,
   "confirmedScoops": 0,
-  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님",
-  "retainedEvidence": [],
-  "retainedEvidenceIsCurrent": false
+  "warning": "검색 목록 안의 제한된 문서 본문 대조. 원천 오류·미조회는 0건이 아니며 수집일은 발표일이 아님"
 }
