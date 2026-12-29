@@ -1,15 +1,15 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-29T16:51:26+09:00",
+ "generatedAt": "2026-12-30T07:21:21+09:00",
  "status": "complete",
  "window": {
-  "from": "2026-12-27",
-  "to": "2028-02-02"
+  "from": "2026-12-28",
+  "to": "2028-02-03"
  },
  "counts": {
   "events": 37,
   "fixed": 34,
-  "filings": 7,
+  "filings": 8,
   "past": 12,
   "undated": 0,
   "pending": 0
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 19
+   "matched": 20
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
    "read": 1,
-   "cached": 18,
+   "cached": 19,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -64,9 +64,9 @@
  ],
  "events": [
   {
-   "id": "dart:20261214800897",
+   "id": "dart:20261229801103",
    "date": "2026-12-29",
-   "time": "15:00",
+   "time": "",
    "kind": "주총",
    "company": "동국씨엠",
    "title": "임시주주총회",
@@ -74,9 +74,9 @@
    "nLabel": "",
    "round": false,
    "detail": "",
-   "quote": "일시 2026-12-29 15:00 3. 장소 서울특별시 중구",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261214800897",
-   "source": "DART 공시 2026-12-14 접수 「주주총회소집결의」"
+   "quote": "일자 2026-12-29 3. 기타 투자판단과 관련한 중요사항",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261229801103",
+   "source": "DART 공시 2026-12-29 접수 「임시주주총회결과」"
   },
   {
    "id": "dart:20261229800507",
@@ -592,6 +592,19 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261229801103",
+   "company": "동국씨엠",
+   "kind": "주총",
+   "report": "임시주주총회결과",
+   "filed": "2026-12-29",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261229801103",
+   "date": "2026-12-29",
+   "time": "",
+   "quote": "일자 2026-12-29 3. 기타 투자판단과 관련한 중요사항",
+   "purpose": "",
+   "parser": 3
+  },
   {
    "rcept": "20261229800507",
    "company": "동국제강",
