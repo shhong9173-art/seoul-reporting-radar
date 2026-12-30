@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T07:43:38+09:00",
+  "generatedAt": "2026-12-30T17:46:56+09:00",
   "status": "industry_beat_official_receipt_review",
   "windowStart": "20261201",
   "windowEnd": "20261230",
@@ -8,9 +8,9 @@
   "companiesUnresolved": 3,
   "companiesWithSourceErrors": 0,
   "sourceComplete": false,
-  "relevantFilings": 42,
+  "relevantFilings": 44,
   "detailBound": 12,
-  "detailsAttempted": 0,
+  "detailsAttempted": 2,
   "valueupOfficialDocumentAttempts": 0,
   "shareCancellationDocumentAttempts": 0,
   "businessCessationDocumentAttempts": 0,
@@ -22,7 +22,7 @@
   "shareCancellationDocumentUnavailable": 0,
   "valueupOfficialDocumentReads": 0,
   "valueupOfficialDocumentUnavailable": 0,
-  "detailBacklogQueued": 0,
+  "detailBacklogQueued": 2,
   "detailNotAttemptedThisRun": 0,
   "unsupportedOriginalDetailTypes": 21,
   "uninspectedListedDetails": 21,
@@ -33,7 +33,7 @@
       "company": "현대자동차",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 5,
+      "officialRows": 6,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -49,7 +49,7 @@
       "company": "현대모비스",
       "beat": "자동차·부품·타이어",
       "status": "checked",
-      "officialRows": 7,
+      "officialRows": 9,
       "relevantRows": 2,
       "pagesRead": 1
     },
@@ -182,7 +182,7 @@
       "company": "포스코홀딩스",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 8,
+      "officialRows": 9,
       "relevantRows": 2,
       "pagesRead": 1
     },
@@ -198,7 +198,7 @@
       "company": "현대제철",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 5,
+      "officialRows": 6,
       "relevantRows": 0,
       "pagesRead": 1
     },
@@ -230,7 +230,7 @@
       "company": "동국제강",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 9,
+      "officialRows": 11,
       "relevantRows": 1,
       "pagesRead": 1
     },
@@ -238,7 +238,7 @@
       "company": "동국씨엠",
       "beat": "철강",
       "status": "checked",
-      "officialRows": 7,
+      "officialRows": 9,
       "relevantRows": 0,
       "pagesRead": 1
     },
@@ -278,8 +278,8 @@
       "company": "HD현대일렉트릭",
       "beat": "전력기기·전선",
       "status": "checked",
-      "officialRows": 5,
-      "relevantRows": 2,
+      "officialRows": 6,
+      "relevantRows": 3,
       "pagesRead": 1
     },
     {
@@ -422,7 +422,7 @@
       "company": "롯데케미칼",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 5,
+      "officialRows": 7,
       "relevantRows": 0,
       "pagesRead": 1
     },
@@ -438,8 +438,8 @@
       "company": "S-Oil",
       "beat": "에너지·화학",
       "status": "checked",
-      "officialRows": 1,
-      "relevantRows": 1,
+      "officialRows": 2,
+      "relevantRows": 2,
       "pagesRead": 1
     },
     {
@@ -468,6 +468,151 @@
     }
   ],
   "records": [
+    {
+      "company": "HD현대일렉트릭",
+      "beat": "전력기기·전선",
+      "corpCode": "01205851",
+      "receiptNo": "20261230801208",
+      "published": "20261230",
+      "report": "단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230801208",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "official_document_read",
+      "observedFields": {
+        "contract_subject": "영덕남부풍력발전 EPC",
+        "contract_amount": "222,500,000,000",
+        "recent_sales": "4,079,500,000,000",
+        "sales_ratio": "5.45",
+        "counterparty": "(주)신영덕풍력발전",
+        "supply_region": "경상북도 영덕군",
+        "contract_start": "2026-12-30"
+      },
+      "observedFieldEvidence": {
+        "contract_subject": {
+          "sourceLabel": "- 체결계약명",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_amount": {
+          "sourceLabel": "계약금액(원)",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty": {
+          "sourceLabel": "3. 계약상대",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "supply_region": {
+          "sourceLabel": "4. 판매ㆍ공급지역",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_start": {
+          "sourceLabel": "시작일",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 2
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-30T17:46:56+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "official_document_read",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
+    {
+      "company": "S-Oil",
+      "beat": "에너지·화학",
+      "corpCode": "00138279",
+      "receiptNo": "20261230800737",
+      "published": "20261230",
+      "report": "[기재정정]신규시설투자등              ",
+      "category": "신규시설투자",
+      "isCorrection": true,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230800737",
+      "sourceType": "official_list_receipt",
+      "originalDocumentVerified": false,
+      "companyImpactVerified": false,
+      "scoopConfirmed": false,
+      "status": "original_not_verified",
+      "originalReceiptNo": null,
+      "originalSourceUrl": null,
+      "changes": [],
+      "issuerCorrectionTable": {
+        "status": "issuer_table_unavailable_or_nonmaterial",
+        "changes": [],
+        "totalMaterialRows": 0,
+        "conflictingFieldCount": 0,
+        "skippedRows": 0,
+        "independentOriginalDocumentCompared": false,
+        "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230800737",
+        "noteRead": true,
+        "issuerNote": "－ 샤힌 프로젝트는 대규모 설비 투자 프로젝트로서 2026년 4분기 중 기계적 완공 (Mechanical Completion)에 대한 검증 작업을 완료하였으며, 시운전 (Commissioning) 중 설비의 운전 성능 확인 등에 추가적인 시간이 소요되어 시운전 완료가 지연되었음."
+      },
+      "unverifiedSameDateCandidates": [
+        {
+          "receiptNo": "20260630801472",
+          "report": "[기재정정]신규시설투자등              ",
+          "date": "20260630",
+          "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260630801472",
+          "status": "같은 날짜의 후보일 뿐 동일 사건 미검증"
+        }
+      ],
+      "evidenceStatus": "원문에서 원공시의 명시적 접수번호 확인 불가; 날짜·제목만으로 계약 연결 금지",
+      "sourceError": false,
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ],
+      "firstObservedAt": "2026-12-30T17:46:56+09:00",
+      "firstObservedThisRun": true,
+      "detailTypeSupported": true,
+      "detailStatus": "original_not_verified",
+      "independentContractComparisonVerified": false,
+      "approvedForPitch": false
+    },
     {
       "company": "SK이노베이션",
       "beat": "에너지·화학",
@@ -2663,7 +2808,9 @@
     "20261223800179": "2026-12-23T17:43:33+09:00",
     "20261223000695": "2026-12-23T17:43:33+09:00",
     "20261224800608": "2026-12-24T17:44:36+09:00",
-    "20261228800439": "2026-12-28T17:44:45+09:00"
+    "20261228800439": "2026-12-28T17:44:45+09:00",
+    "20261230801208": "2026-12-30T17:46:56+09:00",
+    "20261230800737": "2026-12-30T17:46:56+09:00"
   },
   "confirmedScoops": 0,
   "approvedArticles": 0,
