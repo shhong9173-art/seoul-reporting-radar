@@ -1,15 +1,15 @@
 {
  "schema": "beat_calendar/v1",
- "generatedAt": "2026-12-30T07:21:21+09:00",
+ "generatedAt": "2026-12-30T16:51:27+09:00",
  "status": "complete",
  "window": {
   "from": "2026-12-28",
   "to": "2028-02-03"
  },
  "counts": {
-  "events": 37,
+  "events": 38,
   "fixed": 34,
-  "filings": 8,
+  "filings": 10,
   "past": 12,
   "undated": 0,
   "pending": 0
@@ -20,13 +20,13 @@
    "status": "ok",
    "companies": 36,
    "failed": [],
-   "matched": 20
+   "matched": 22
   },
   {
    "source": "DART 공시 원문(일정 날짜)",
    "status": "ok",
-   "read": 1,
-   "cached": 19,
+   "read": 2,
+   "cached": 20,
    "unparsed": 0,
    "failed": 0,
    "pending": 0
@@ -108,19 +108,34 @@
    "source": "고정 일정(출처 확인)"
   },
   {
-   "id": "dart:20261218800355",
+   "id": "dart:20261230800819",
+   "date": "2027-01-06",
+   "time": "15:30",
+   "kind": "IR",
+   "company": "현대제철",
+   "title": "기업설명회(IR)",
+   "n": null,
+   "nLabel": "",
+   "round": false,
+   "detail": "Daiwa Industrials Conference 2027 참가",
+   "quote": "일시 및 장소 일시 2027-01-06 15:30 장소 JW Marriott",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230800819",
+   "source": "DART 공시 2026-12-30 접수 「기업설명회(IR)개최(안내공시)」"
+  },
+  {
+   "id": "dart:20261230000757",
    "date": "2027-01-14",
    "time": "09:00",
    "kind": "주총",
    "company": "현대모비스",
-   "title": "임시주주총회",
+   "title": "주주총회",
    "n": null,
    "nLabel": "",
    "round": false,
    "detail": "",
-   "quote": "일시 2027-01-14 09:00 3. 장소 서울시 강남구",
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261218800355",
-   "source": "DART 공시 2026-12-18 접수 「[기재정정]주주총회소집결의」"
+   "quote": "일시 : 2027년 1월 14일(목) 오전 9시 (대한민국 표준시",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230000757",
+   "source": "DART 공시 2026-12-30 접수 「주주총회소집공고」"
   },
   {
    "id": "mem:shin-kyukho:2027",
@@ -592,6 +607,32 @@
   }
  ],
  "filingEvents": [
+  {
+   "rcept": "20261230800819",
+   "company": "현대제철",
+   "kind": "IR",
+   "report": "기업설명회(IR)개최(안내공시)",
+   "filed": "2026-12-30",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230800819",
+   "date": "2027-01-06",
+   "time": "15:30",
+   "quote": "일시 및 장소 일시 2027-01-06 15:30 장소 JW Marriott",
+   "purpose": "Daiwa Industrials Conference 2027 참가",
+   "parser": 3
+  },
+  {
+   "rcept": "20261230000757",
+   "company": "현대모비스",
+   "kind": "주총",
+   "report": "주주총회소집공고",
+   "filed": "2026-12-30",
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230000757",
+   "date": "2027-01-14",
+   "time": "09:00",
+   "quote": "일시 : 2027년 1월 14일(목) 오전 9시 (대한민국 표준시",
+   "purpose": "",
+   "parser": 3
+  },
   {
    "rcept": "20261229801103",
    "company": "동국씨엠",
