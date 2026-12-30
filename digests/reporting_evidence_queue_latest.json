@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T16:52:59+09:00",
+  "generatedAt": "2026-12-30T17:47:46+09:00",
   "status": "reporter_evidence_queue_not_exclusive",
   "sourceCoverage": "partial_source_coverage_not_zero_news",
   "sourceHealth": {
@@ -16,8 +16,8 @@
     },
     "dartBeat": {
       "status": "source_partial_coverage",
-      "generatedAt": "2026-12-30T07:43:38+09:00",
-      "rows": 42,
+      "generatedAt": "2026-12-30T17:46:56+09:00",
+      "rows": 44,
       "completeAcrossUniverse": false,
       "zeroItemsProvesNoEvent": false,
       "uninspectedRelevantDetails": 0
@@ -59,7 +59,7 @@
     }
   },
   "countsByEvidenceTier": {
-    "new_official_receipt_review": 0,
+    "new_official_receipt_review": 1,
     "new_official_list_heading_review": 0,
     "verified_historical_investment_delta": 3,
     "verified_historical_numeric_delta": 42,
@@ -71,13 +71,13 @@
     "recentFrom": "2026-12-28",
     "through": "2026-12-30"
   },
-  "checkedOfficialRecentCandidates": 0,
+  "checkedOfficialRecentCandidates": 1,
   "recentOfficialTitleOnlyCount": 0,
-  "todayOnlyCount": 0,
+  "todayOnlyCount": 1,
   "historicalResearchCount": 56,
   "unlinkedHistoryTextMatchCount": 2,
   "correctionHistorySourceGate": "reviewed_unlinked_candidates_only",
-  "totalRows": 56,
+  "totalRows": 57,
   "excluded": {
     "invalid_original_identity": 0,
     "old_and_not_relevant": 0,
@@ -88,6 +88,44 @@
   "approvedArticles": 0,
   "warning": "공식 발행일≠수집일, 투자 종료 예정월 변경≠실제 지연, 정정문 변경란≠원공시 대조, 보도 검색 0건≠미보도. 미수집/부분수집≠사건 0건.",
   "items": [
+    {
+      "id": "new_official_receipt_review:DART:20261230801208",
+      "tier": "new_official_receipt_review",
+      "tierLabel": "최근 공식 접수 확인·본문 검증 전",
+      "company": "HD현대일렉트릭",
+      "title": "HD현대일렉트릭 · 영덕남부풍력발전 EPC (공시 원문)",
+      "officialDocumentDate": "2026-12-30",
+      "officialDateIsSourcePublicationNotScrape": true,
+      "evidenceSummary": "공식 DART 원문 표 확인: 영덕남부풍력발전 EPC · 계약금액 222,500,000,000원 · 상대 (주)신영덕풍력발전. 실제 외부 신규고객 수주·출하·매출 실현은 미확인.",
+      "officialUrls": [
+        "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230801208"
+      ],
+      "pressFulltextReviewed": false,
+      "sameAngleCoverageVerified": false,
+      "companyImpactVerified": false,
+      "futurePlanVerified": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "nextChecks": [
+        "동일 계약 보도 기사 전문·첫 공시 날짜 확인",
+        "공시 표상 계약상대·관계·금액·기간 확인",
+        "공개된 최종 고객 자료와 발행법인 구분",
+        "내부 공급망 변경·장래 매출은 추정하지 않음"
+      ],
+      "officialTableTermsRetrieved": true,
+      "verifiedOfficialTableFields": {
+        "contract_subject": "영덕남부풍력발전 EPC",
+        "contract_amount": "222,500,000,000",
+        "counterparty": "(주)신영덕풍력발전",
+        "supply_region": "경상북도 영덕군",
+        "contract_start": "2026-12-30"
+      },
+      "inGroupCounterpartyPerIssuerFiling": false,
+      "externalNewCustomerVerified": false,
+      "actualShipmentsVerified": false,
+      "pressIndexNoHitsIsNotNoCoverage": true,
+      "editorialPriority": "new_official_filing_manual_review"
+    },
     {
       "id": "verified_historical_investment_delta:20261116001028:변압기 철심공장",
       "tier": "verified_historical_investment_delta",
