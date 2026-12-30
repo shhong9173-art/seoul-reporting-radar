@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-30T08:13:42+09:00",
-  "periodStart": "20261209",
-  "periodEnd": "20261230",
+  "generatedAt": "2026-12-31T08:16:16+09:00",
+  "periodStart": "20261210",
+  "periodEnd": "20261231",
   "source": "OpenDART 회사별 공시검색 list.json 및 조회된 경우 document.xml",
   "scope": "직접 출입처 13개사의 21일 내 공급계약·신규시설투자·생산중단·재개 공시",
   "sourceChecks": [
@@ -28,7 +28,7 @@
     {
       "company": "HD현대일렉트릭",
       "status": "checked",
-      "matchedContractEvents": 2
+      "matchedContractEvents": 3
     },
     {
       "company": "엘에스일렉트릭",
@@ -71,9 +71,9 @@
       "matchedContractEvents": 1
     }
   ],
-  "totalMatchingListEvents": 9,
+  "totalMatchingListEvents": 10,
   "inspectedDetails": 9,
-  "allEventsInspected": true,
+  "allEventsInspected": false,
   "items": [
     {
       "company": "엘에스일렉트릭",
@@ -317,6 +317,87 @@
       ]
     },
     {
+      "company": "HD현대일렉트릭",
+      "corpCode": "01205851",
+      "receiptNo": "20261230801208",
+      "published": "20261230",
+      "report": "단일판매ㆍ공급계약체결              ",
+      "category": "공급계약",
+      "isCorrection": false,
+      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230801208",
+      "status": "official_document_read",
+      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
+      "observedFields": {
+        "contract_subject": "영덕남부풍력발전 EPC",
+        "contract_amount": "222,500,000,000",
+        "recent_sales": "4,079,500,000,000",
+        "sales_ratio": "5.45",
+        "counterparty": "(주)신영덕풍력발전",
+        "supply_region": "경상북도 영덕군",
+        "contract_start": "2026-12-30"
+      },
+      "observedFieldEvidence": {
+        "contract_subject": {
+          "sourceLabel": "- 체결계약명",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_amount": {
+          "sourceLabel": "계약금액(원)",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "recent_sales": {
+          "sourceLabel": "최근매출액(원)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "sales_ratio": {
+          "sourceLabel": "매출액대비(%)",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "counterparty": {
+          "sourceLabel": "3. 계약상대",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "supply_region": {
+          "sourceLabel": "4. 판매ㆍ공급지역",
+          "rowPattern": "two_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 1
+        },
+        "contract_start": {
+          "sourceLabel": "시작일",
+          "rowPattern": "three_cell_explicit_label",
+          "basis": "same_official_table_row",
+          "independentBusinessVerification": false,
+          "distinctDocumentRows": 2
+        }
+      },
+      "conflictingDocumentFields": [],
+      "documentTablesExamined": 1,
+      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
+      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
+      "questions": [
+        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
+        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
+        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
+      ]
+    },
+    {
       "company": "두산에너빌리티",
       "corpCode": "00159616",
       "receiptNo": "20261223800588",
@@ -531,66 +612,9 @@
         "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
         "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
       ]
-    },
-    {
-      "company": "동국제강",
-      "corpCode": "01765265",
-      "receiptNo": "20261211800947",
-      "published": "20261211",
-      "report": "생산중단              ",
-      "category": "생산중단",
-      "isCorrection": false,
-      "sourceUrl": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261211800947",
-      "status": "official_document_read",
-      "evidenceStatus": "공식 DART 원문 표의 동일 행 필드만 수집. 공시상 기재값이며 실제 납품·매출·효력 확인 아님",
-      "observedFields": {
-        "production_site": "포항제강소 CS공장",
-        "recent_sales": "3,203,431,341,223",
-        "sales_ratio": "9.53",
-        "production_restart": "2027-01-10"
-      },
-      "observedFieldEvidence": {
-        "production_site": {
-          "sourceLabel": "1. 생산중단분야",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "recent_sales": {
-          "sourceLabel": "최근매출액(원)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "sales_ratio": {
-          "sourceLabel": "매출액대비(%)",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        },
-        "production_restart": {
-          "sourceLabel": "8. 생산재개예정일자",
-          "rowPattern": "two_cell_explicit_label",
-          "basis": "same_official_table_row",
-          "independentBusinessVerification": false,
-          "distinctDocumentRows": 1
-        }
-      },
-      "conflictingDocumentFields": [],
-      "documentTablesExamined": 1,
-      "documentFieldExtractionStatus": "official_table_terms_not_business_effect",
-      "scoopStatus": "기보도 및 원자료·회사 답변 확인 전 · 단독 미확정",
-      "questions": [
-        "원문 원계약·정정 전후 계약금액, 고객사, 적용 기간이 명시됐는가?",
-        "해당 공급계약·투자에 관한 이전 DART 공시·기업 발표·전문지 보도가 있는가?",
-        "공식 계약 확정과 입찰/협약/옵션 계약의 구분 및 실제 산업 영향은 무엇인가?"
-      ]
     }
   ],
-  "uninspectedListCount": 0,
+  "uninspectedListCount": 1,
   "confirmedOriginalComparisons": 0,
   "scoopConfirmed": 0,
   "limitations": "DART 이외 비상장 해외법인 개별 계약 미포함. 같은 날짜·회사·비슷한 제목만으로 원계약 연결 금지"
