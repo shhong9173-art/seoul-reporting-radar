@@ -1,7 +1,7 @@
 {
  "schema": "governance/v1",
- "generatedAt": "2026-12-30T07:41:13+09:00",
- "windowStart": "2026-11-30",
+ "generatedAt": "2026-12-31T07:41:30+09:00",
+ "windowStart": "2026-12-01",
  "windowDays": 30,
  "source": "OpenDART 지분공시 종합정보(majorstock·elestock)·주요사항보고서 자기주식 처분 결정(tsstkDpDecsn)",
  "status": "complete",
@@ -11,14 +11,14 @@
    "endpoint": "majorstock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "현대자동차",
    "endpoint": "elestock.json",
    "status": "checked",
-   "rowsReturned": 550,
-   "rowsInWindow": 0
+   "rowsReturned": 551,
+   "rowsInWindow": 1
   },
   {
    "company": "현대자동차",
@@ -158,14 +158,14 @@
    "endpoint": "majorstock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "넥센타이어",
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 8,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "넥센타이어",
@@ -241,7 +241,7 @@
    "company": "KG스틸",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 11,
+   "rowsReturned": 10,
    "rowsInWindow": 1
   },
   {
@@ -304,8 +304,8 @@
    "company": "동국제강",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 12,
-   "rowsInWindow": 0
+   "rowsReturned": 13,
+   "rowsInWindow": 1
   },
   {
    "company": "동국제강",
@@ -325,8 +325,8 @@
    "company": "동국씨엠",
    "endpoint": "majorstock.json",
    "status": "checked",
-   "rowsReturned": 7,
-   "rowsInWindow": 0
+   "rowsReturned": 8,
+   "rowsInWindow": 1
   },
   {
    "company": "동국씨엠",
@@ -396,7 +396,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 39,
-   "rowsInWindow": 1
+   "rowsInWindow": 0
   },
   {
    "company": "HD현대일렉트릭",
@@ -711,7 +711,7 @@
    "endpoint": "elestock.json",
    "status": "checked",
    "rowsReturned": 57,
-   "rowsInWindow": 4
+   "rowsInWindow": 2
   },
   {
    "company": "금호석유화학",
@@ -747,8 +747,46 @@
  "dartSpellings": {
   "동성케미칼": "동성케미컬"
  },
- "count": 29,
+ "count": 26,
  "items": [
+  {
+   "company": "동국제강",
+   "team": "철강·비철",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-30",
+   "receiptNo": "20261230000466",
+   "reporter": "동국홀딩스",
+   "reportType": "일반",
+   "shares": 18551679.0,
+   "sharesChange": -7976.0,
+   "ratio": 37.4,
+   "ratioChange": -0.01,
+   "reason": "임원 사임에 따른 특별관계자 변동",
+   "tags": [
+    "[사유: 특별관계자]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230000466"
+  },
+  {
+   "company": "동국씨엠",
+   "team": "철강·비철",
+   "kind": "대량보유(5%)",
+   "date": "2026-12-30",
+   "receiptNo": "20261230000472",
+   "reporter": "동국홀딩스",
+   "reportType": "일반",
+   "shares": 11162604.0,
+   "sharesChange": -4807.0,
+   "ratio": 37.33,
+   "ratioChange": -0.02,
+   "reason": "임원 사임에 따른 특별관계자 변동",
+   "tags": [
+    "[사유: 특별관계자]"
+   ],
+   "routine": false,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230000472"
+  },
   {
    "company": "OCI",
    "team": "화학·소재",
@@ -978,75 +1016,18 @@
   {
    "company": "현대자동차",
    "team": "자동차",
-   "kind": "대량보유(5%)",
-   "date": "2026-11-30",
-   "receiptNo": "20261130001504",
-   "reporter": "현대모비스",
-   "reportType": "일반",
-   "shares": 62795278.0,
-   "sharesChange": -482.0,
-   "ratio": 30.86,
-   "ratioChange": 0.19,
-   "reason": "특별관계 해소",
-   "tags": [
-    "[사유: 특별관계]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001504"
-  },
-  {
-   "company": "넥센타이어",
-   "team": "자동차",
-   "kind": "대량보유(5%)",
-   "date": "2026-11-30",
-   "receiptNo": "20261130001229",
-   "reporter": "넥센",
-   "reportType": "일반",
-   "shares": 67695456.0,
-   "sharesChange": 317271.0,
-   "ratio": 69.31,
-   "ratioChange": 0.32,
-   "reason": "단순 추가 취득",
+   "kind": "임원·주요주주",
+   "date": "2026-12-30",
+   "receiptNo": "20261230001029",
+   "reporter": "박성린",
+   "role": "비등기임원 상무",
+   "shares": 205.0,
+   "sharesChange": 35.0,
+   "ratio": 0.0,
+   "ratioChange": 0.0,
    "tags": [],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001229"
-  },
-  {
-   "company": "넥센타이어",
-   "team": "자동차",
-   "kind": "임원·주요주주",
-   "date": "2026-11-30",
-   "receiptNo": "20261130001200",
-   "reporter": "넥센",
-   "role": "사실상지배주주",
-   "shares": 47061030.0,
-   "sharesChange": 317271.0,
-   "ratio": 45.18,
-   "ratioChange": 0.31,
-   "tags": [
-    "[지분율 +0.31%p]",
-    "[사실상 지배주주]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001200"
-  },
-  {
-   "company": "금호석유화학",
-   "team": "화학·소재",
-   "kind": "임원·주요주주",
-   "date": "2026-11-30",
-   "receiptNo": "20261130000848",
-   "reporter": "박주형",
-   "role": "비등기임원 부사장 사실상지배주주",
-   "shares": 340080.0,
-   "sharesChange": 2400.0,
-   "ratio": 1.22,
-   "ratioChange": 0.01,
-   "tags": [
-    "[사실상 지배주주]"
-   ],
-   "routine": false,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130000848"
+   "routine": true,
+   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261230001029"
   },
   {
    "company": "한화솔루션",
@@ -1242,38 +1223,6 @@
    "tags": [],
    "routine": true,
    "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261202000400"
-  },
-  {
-   "company": "HD현대일렉트릭",
-   "team": "전력·에너지",
-   "kind": "임원·주요주주",
-   "date": "2026-11-30",
-   "receiptNo": "20261130001611",
-   "reporter": "이찬주",
-   "role": "비등기임원 전무",
-   "shares": 253.0,
-   "sharesChange": 53.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130001611"
-  },
-  {
-   "company": "금호석유화학",
-   "team": "화학·소재",
-   "kind": "임원·주요주주",
-   "date": "2026-11-30",
-   "receiptNo": "20261130000820",
-   "reporter": "김태환",
-   "role": "비등기임원 상무대우",
-   "shares": 900.0,
-   "sharesChange": 100.0,
-   "ratio": 0.0,
-   "ratioChange": 0.0,
-   "tags": [],
-   "routine": true,
-   "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261130000820"
   }
  ],
  "rules": [
