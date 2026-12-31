@@ -1,25 +1,25 @@
 {
-  "generatedAt": "2026-12-31T10:55:01+09:00",
-  "workflowRunId": "52881512967",
+  "generatedAt": "2027-01-01T08:36:01+09:00",
+  "workflowRunId": "53055724310",
   "workflowAttempt": "1",
-  "workflowEvent": "schedule",
+  "workflowEvent": "workflow_dispatch",
   "steps": {
     "checks": "success",
-    "source": "failure",
-    "deep": "skipped",
-    "story": "skipped",
-    "quality": "skipped",
-    "claims": "skipped",
-    "desk": "skipped",
-    "cross": "skipped",
-    "triage": "skipped"
+    "source": "success",
+    "deep": "success",
+    "story": "success",
+    "quality": "success",
+    "claims": "success",
+    "desk": "success",
+    "cross": "success",
+    "triage": "success"
   },
   "datasets": {
     "source": {
       "path": "digests/patent_hunt_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:35:23+09:00",
-      "consistent": false,
+      "generatedAt": "2027-01-01T08:35:06+09:00",
+      "consistent": true,
       "complete": true,
       "validCompanies": 24,
       "checkedCompanies": 24,
@@ -28,64 +28,69 @@
     "deep": {
       "path": "digests/patent_deep_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:35:55+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:35:40+09:00",
+      "consistent": true
     },
     "story": {
       "path": "digests/patent_story_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:36:00+09:00",
-      "consistent": false,
-      "leads": 127,
-      "coverageQueries": 371
+      "generatedAt": "2027-01-01T08:35:49+09:00",
+      "consistent": true,
+      "leads": 205,
+      "coverageQueries": 350
     },
     "quality": {
       "path": "digests/patent_quality_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:36:06+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:35:56+09:00",
+      "consistent": true,
+      "humanReviewedCurrentCandidates": 0
     },
     "claims": {
       "path": "digests/patent_claim_review_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:36:06+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:35:56+09:00",
+      "consistent": true
     },
     "desk": {
       "path": "digests/patent_desk_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:36:07+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:35:58+09:00",
+      "consistent": true,
+      "shortlistCount": 5,
+      "publicationReady": 0
     },
     "cross": {
       "path": "digests/patent_cross_evidence_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-31T02:12:30+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:36:01+09:00",
+      "consistent": true,
+      "technicalMatches": 0
     },
     "triage": {
       "path": "digests/patent_reporting_triage_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-31T02:12:30+09:00",
-      "consistent": false
+      "generatedAt": "2027-01-01T08:36:01+09:00",
+      "consistent": true,
+      "humanFinalSample": 0
     },
     "joint": {
       "path": "digests/patent_joint_verification_latest.json",
       "exists": true,
-      "generatedAt": "2026-12-29T08:36:09+09:00",
+      "generatedAt": "2027-01-01T08:36:01+09:00",
       "consistent": true,
-      "officialSourceGeneratedAt": "2026-12-29T08:35:23+09:00",
+      "officialSourceGeneratedAt": "2027-01-01T08:35:06+09:00",
       "claimSourceCurrent": true,
-      "claimSnapshotAt": "2026-12-29T08:35:23+09:00"
+      "claimSnapshotAt": "2027-01-01T08:35:06+09:00"
     }
   },
-  "status": "degraded",
-  "claimComparisonStatus": "partial_or_missing",
-  "editorialQualityStatus": "partial_or_missing",
-  "editorialDeskStatus": "partial_or_missing",
-  "crossEvidenceStatus": "optional_partial_or_missing",
-  "editorialTriageStatus": "optional_partial_or_missing",
+  "status": "ready",
+  "claimComparisonStatus": "ok",
+  "editorialQualityStatus": "ok",
+  "editorialDeskStatus": "ok",
+  "crossEvidenceStatus": "ok",
+  "editorialTriageStatus": "ok",
   "jointVerificationStatus": "ok",
-  "warning": "중간 오류·누락 또는 파일 갱신 미확인. 기존 데이터 유지·신규 단독 판단 금지",
+  "warning": "검증 완료된 같은 실행의 공식 수집·심층·기사 가설 파일",
   "scoopConfirmed": false
 }

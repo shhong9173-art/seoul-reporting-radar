@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-29T08:36:06+09:00",
-  "patentDatasetGeneratedAt": "2026-12-29T08:35:23+09:00",
-  "deepDatasetGeneratedAt": "2026-12-29T08:35:55+09:00",
+  "generatedAt": "2027-01-01T08:35:56+09:00",
+  "patentDatasetGeneratedAt": "2027-01-01T08:35:06+09:00",
+  "deepDatasetGeneratedAt": "2027-01-01T08:35:40+09:00",
   "source": "KIPRISPlus getBibliographyDetailInfoSearch official claimInfoArray",
   "scope": "기본 후보 6개 출원서 제1항; 2023년 이후 동일 제목·동일 출원인 일부와 제한 대조",
   "reviewCount": 6,
   "reusedReviews": 0,
   "currentClaimsVerified": 1,
-  "pairedClaimsCompared": 0,
+  "pairedClaimsCompared": 2,
   "confirmedScoops": 0,
   "warning": "청구항 문구 차이≠법적 신규성·진보성. 공개 청구항은 보정·등록 후 권리범위 아님. 기업 사업화·기보도 미확인.",
   "status": "source_claim_review_partial_or_complete",
@@ -22,19 +22,73 @@
       "currentApplication": "1020250079551",
       "published": "20261228",
       "sourceDataset": "KIPRISPlus 최근 공식 공개공보 및 2023년 이후 동일 제목 이력",
-      "status": "current_claim_only_prior_unverified",
+      "status": "claim1_and_prior_compared",
       "priorComparisons": [
         {
-          "priorPublicationNumber": "1020260175845",
+          "comparisonType": "공식 청구항 제1항 문구 대조(기술적 신규성 판정 아님)",
+          "currentApplication": "1020250079551",
           "priorApplication": "1020250073467",
-          "status": "previous_claim_unavailable",
-          "errorType": "KiprisBudgetStop"
+          "sameClaimText": false,
+          "textSimilarity": 0.515,
+          "claimWordingDeltas": [
+            {
+              "editType": "문구 삭제/추가",
+              "priorWording": "1. 송수신부; 상기 송수신부에 연결된 하나 이상의 프로세서; 및상기 하나",
+              "currentWording": "1. 센서부;하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해",
+              "evidenceStatus": "공식 제1항 텍스트 정렬로 확인한 문구만; 기술적 특이성 판단 전"
+            },
+            {
+              "editType": "종전 제1항 기재 문구",
+              "priorWording": "상기 송수신부에 연결된",
+              "currentWording": "",
+              "evidenceStatus": "공식 제1항 텍스트 정렬로 확인한 문구만; 기술적 특이성 판단 전"
+            }
+          ],
+          "currentClaimSha256": "6b481d674c23a596860daca7a9ab1d1032782163ea153370875ff02204f0d5e7",
+          "priorClaimSha256": "534e0dc5e147505ddfde5b6f382a537d26ffe109f426a76552762d7b18cd5e3d",
+          "currentClaimLength": 422,
+          "priorClaimLength": 433,
+          "currentShortExcerpt": "1. 센서부;하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제어 장치로서,상기 센서부는 자차…",
+          "priorShortExcerpt": "1. 송수신부; 상기 송수신부에 연결된 하나 이상의 프로세서; 및상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제어 장…",
+          "finding": "청구항 1의 표기 문구 차이 확인; 법적·기술적 차별성은 해석 전",
+          "notProven": "신규성/진보성·청구범위 동일성·선행기술 전수 검토·특허패밀리·실제 양산·단독을 확정하지 않음",
+          "priorPublicationNumber": "1020260175845",
+          "priorPublished": "20261215",
+          "priorApplicants": "현대자동차주식회사|기아 주식회사",
+          "status": "source_claim_text_compared_no_legal_novelty"
         },
         {
-          "priorPublicationNumber": "1020260174790",
+          "comparisonType": "공식 청구항 제1항 문구 대조(기술적 신규성 판정 아님)",
+          "currentApplication": "1020250079551",
           "priorApplication": "1020250072095",
-          "status": "previous_claim_unavailable",
-          "errorType": "KiprisBudgetStop"
+          "sameClaimText": false,
+          "textSimilarity": 0.492,
+          "claimWordingDeltas": [
+            {
+              "editType": "종전 제1항 기재 문구",
+              "priorWording": "송수신부 및 하나 이상의",
+              "currentWording": "",
+              "evidenceStatus": "공식 제1항 텍스트 정렬로 확인한 문구만; 기술적 특이성 판단 전"
+            },
+            {
+              "editType": "문구 삭제/추가",
+              "priorWording": "수신부 및 하나 이상의 센서에 연결된 하나 이상의 프로세서; 및상기 하나 이상의 프로세서에 의해 실행",
+              "currentWording": "1. 센서부;하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실",
+              "evidenceStatus": "공식 제1항 텍스트 정렬로 확인한 문구만; 기술적 특이성 판단 전"
+            }
+          ],
+          "currentClaimSha256": "6b481d674c23a596860daca7a9ab1d1032782163ea153370875ff02204f0d5e7",
+          "priorClaimSha256": "0cfd40acb39a4d73c9357cf3c4f1ceeae8288fcab02ee15bae9fdbd4409468a4",
+          "currentClaimLength": 422,
+          "priorClaimLength": 500,
+          "currentShortExcerpt": "1. 센서부;하나 이상의 프로세서; 및 상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제어 장치로서,상기 센서부는 자차…",
+          "priorShortExcerpt": "1. 송수신부 및 하나 이상의 센서에 연결된 하나 이상의 프로세서; 및상기 하나 이상의 프로세서에 의해 실행되는 하나 이상의 프로그램들을 저장하는 메모리를 구비한 자율주행 차량 제…",
+          "finding": "청구항 1의 표기 문구 차이 확인; 법적·기술적 차별성은 해석 전",
+          "notProven": "신규성/진보성·청구범위 동일성·선행기술 전수 검토·특허패밀리·실제 양산·단독을 확정하지 않음",
+          "priorPublicationNumber": "1020260174790",
+          "priorPublished": "20261210",
+          "priorApplicants": "현대자동차주식회사|기아 주식회사",
+          "status": "source_claim_text_compared_no_legal_novelty"
         }
       ],
       "claimVerified": true,
@@ -171,13 +225,13 @@
       "errorType": "KiprisBudgetStop"
     },
     {
-      "publicationNumber": "1020260167100",
+      "publicationNumber": "1020260180096",
       "company": [
-        "현대모비스"
+        "두산에너빌리티"
       ],
-      "title": "CSS 타입별 반복 설정 기반 하향링크 제어채널 송수신",
-      "currentApplication": "1020250085159",
-      "published": "20261124",
+      "title": "원자로 1차 냉각재 배관의 결함 시편 채취 로봇",
+      "currentApplication": "1020250080769",
+      "published": "20261229",
       "sourceDataset": "KIPRISPlus 최근 공식 공개공보 및 2023년 이후 동일 제목 이력",
       "status": "current_claim_unavailable",
       "priorComparisons": [],
