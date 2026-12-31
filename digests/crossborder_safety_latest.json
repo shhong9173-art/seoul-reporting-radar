@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-31T20:20:37.612823+09:00",
+  "generatedAt": "2027-01-01T00:43:01.284842+09:00",
   "source": "NHTSA ODI full post-2010 recall archive",
   "sourceUrl": "https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip",
   "archiveLatestReceived": "2026-12-23",
   "lookbackDays": 45,
-  "recentSourceRowsExamined": 1556,
+  "recentSourceRowsExamined": 1547,
   "beatRows": 58,
   "campaignCount": 5,
   "status": "official_us_recalls_to_review",
@@ -12,6 +12,49 @@
   "firstSeenWarning": "Initial run is a baseline, not newly published scoops",
   "confirmedScoops": 0,
   "leads": [
+    {
+      "id": "26V841000",
+      "officialDate": "20261223",
+      "makes": [
+        "HYUNDAI"
+      ],
+      "models": [
+        {
+          "model": "VENUE",
+          "year": "2023"
+        },
+        {
+          "model": "VENUE",
+          "year": "2024"
+        }
+      ],
+      "modelCount": 2,
+      "component": "ELECTRICAL SYSTEM:SOFTWARE",
+      "defect": "Hyundai Motor America (Hyundai) is recalling certain 2023-2024 Venue vehicles. The instrument panel cluster may fail to display the speedometer, turn signal, and other safety system warning lights. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard (FMVSS) number 101, \"Controls and Displays.\"",
+      "consequence": "An instrument panel that fails to display critical safety information, such as vehicle speed, increases the risk of a crash.",
+      "remedy": "Dealers will update the instrument panel software, free of charge. Owner notification letters are expected to be mailed February 21, 2027. Owners may contact Hyundai's customer service at 855-371-9460. Hyundai's number for this recall is 313. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov on December 25, 2026.",
+      "flags": [
+        "older_vehicle_model"
+      ],
+      "priorityScore": 50,
+      "sourceUrl": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V841000",
+      "reportSearchUrl": "https://www.nhtsa.gov/recalls?nhtsaId=26V841000",
+      "officialEvidence": "NHTSA US recall record only",
+      "usRecallExists": true,
+      "part573ChronologyVerified": false,
+      "koreanIncidentVerified": false,
+      "koreanPartMatchVerified": false,
+      "koreanRecallChecked": false,
+      "priorCoverageChecked": false,
+      "exclusiveConfirmed": false,
+      "approvedForPitch": false,
+      "mustCheck": [
+        "Open complete Part 573 chronology and search Korea / thermal event; no claim until original text verified",
+        "Compare exact seat/component part numbers and specifications of Korea-sold variants",
+        "Check Korea recall and free repair in car.go.kr and ask KATRI/MOLIT if inaccessible",
+        "Check domestic/overseas news for the same angle; US recall itself is not exclusive"
+      ]
+    },
     {
       "id": "26V844000",
       "officialDate": "20261223",
@@ -41,47 +84,6 @@
       "priorityScore": 40,
       "sourceUrl": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V844000",
       "reportSearchUrl": "https://www.nhtsa.gov/recalls?nhtsaId=26V844000",
-      "officialEvidence": "NHTSA US recall record only",
-      "usRecallExists": true,
-      "part573ChronologyVerified": false,
-      "koreanIncidentVerified": false,
-      "koreanPartMatchVerified": false,
-      "koreanRecallChecked": false,
-      "priorCoverageChecked": false,
-      "exclusiveConfirmed": false,
-      "approvedForPitch": false,
-      "mustCheck": [
-        "Open complete Part 573 chronology and search Korea / thermal event; no claim until original text verified",
-        "Compare exact seat/component part numbers and specifications of Korea-sold variants",
-        "Check Korea recall and free repair in car.go.kr and ask KATRI/MOLIT if inaccessible",
-        "Check domestic/overseas news for the same angle; US recall itself is not exclusive"
-      ]
-    },
-    {
-      "id": "26V841000",
-      "officialDate": "20261223",
-      "makes": [
-        "HYUNDAI"
-      ],
-      "models": [
-        {
-          "model": "VENUE",
-          "year": "2023"
-        },
-        {
-          "model": "VENUE",
-          "year": "2024"
-        }
-      ],
-      "modelCount": 2,
-      "component": "ELECTRICAL SYSTEM:SOFTWARE",
-      "defect": "Hyundai Motor America (Hyundai) is recalling certain 2023-2024 Venue vehicles. The instrument panel cluster may fail to display the speedometer, turn signal, and other safety system warning lights. As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard (FMVSS) number 101, \"Controls and Displays.\"",
-      "consequence": "An instrument panel that fails to display critical safety information, such as vehicle speed, increases the risk of a crash.",
-      "remedy": "Dealers will update the instrument panel software, free of charge. Owner notification letters are expected to be mailed February 21, 2027. Owners may contact Hyundai's customer service at 855-371-9460. Hyundai's number for this recall is 313. Vehicle Identification Numbers (VINs) involved in this recall became searchable on NHTSA.gov on December 25, 2026.",
-      "flags": [],
-      "priorityScore": 40,
-      "sourceUrl": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V841000",
-      "reportSearchUrl": "https://www.nhtsa.gov/recalls?nhtsaId=26V841000",
       "officialEvidence": "NHTSA US recall record only",
       "usRecallExists": true,
       "part573ChronologyVerified": false,
