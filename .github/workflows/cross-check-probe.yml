@@ -1,0 +1,28 @@
+name: 교차 확인 무료 모델 점검
+# 01-03: cross_check의 무료 모델(Workers AI gpt-oss-120b·Gemma 4)을 운영 워커에서 실제로 불러 본다.
+# 가상 기사 한 편(scripts/cross_check_probe.py의 SAMPLE)만 보낸다 — 기사 원고는 보내지 않는다.
+# 로그에는 모델·상태·후보 수·시간·토큰·뉴런 어림만 남긴다(도구가 돌려준 후보 글은 찍지 않는다).
+# 한 번에 무료 한도 약 300뉴런을 쓰므로 예약 실행 없이 필요할 때 수동으로만 돌린다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cross-check-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "requests>=2.31,<3"
+      - run: python -m unittest tests/test_cross_check_probe.py
+      - env:
+          MCP_ACCESS_TOKEN: ${{ secrets.MCP_ACCESS_TOKEN }}
+        run: python scripts/cross_check_probe.py
