@@ -32,7 +32,7 @@
 `source_document`, `candidate_check`
 
 기자 전용: `scoop_desk`(단독 요청은 여기부터), `dart_filings`, `dart_find_text`, `g2b_bids`, `scoop_packages`, `package_save`, `candidate_submit`,
-`candidate_feedback`, `candidate_weekly_review`, `trademarks`, `assembly_bills`
+`candidate_feedback`, `candidate_weekly_review`, `trademarks`, `assembly_bills`, `cross_check`(다른 AI 교차 확인, 아래)
 
 선배 도구 중 옮기지 않은 것: `paper_db`(지면 DB — 지면 원천 데이터가 없음), 식품안전나라·CJ 지배구조·
 가맹 도구(식품팀 전용), SGIS. 상표는 출입처 출원 주간 감시(`trademarks`)로 옮김 — 임의 상표명 즉석 검색은 무료 호출 한도 때문에 아직 없음.
@@ -68,6 +68,24 @@
 3. Claude 설정의 커넥터에서 사용자 지정 커넥터를 추가하고 기자 전용 주소를 넣는다.
 
 키 값은 응답·로그·저장소 어디에도 출력하지 않는다.
+
+## 다른 AI 교차 확인(`cross_check`, 2027-01-03)
+
+기자 요청(01-02~03 "ChatGPT·제미나이를 Claude와 연결하고 싶다 — Claude가 팀장"). Claude 앱에는 두 회사의 공식 커넥터가 없어(커넥터 목록의 'Gemini'는 같은 이름의 암호화폐 거래소) 레이더 워커가 두 API를 부른다. 코드 `cloudflare/cross_check.mjs`, 시험 `tests/test_cross_check.mjs`(가짜 응답).
+
+- `mode=review`: 기사 초안을 ChatGPT(Responses API, 웹 검색)와 제미나이(generateContent, 검색 없음)에 나란히 보내 사실 오류 후보(숫자·날짜·이름·최신 사실·모순·단정·출처)를 JSON으로 받는다. 후보 번호는 ChatGPT `O1…`, 제미나이 `G1…`.
+- `mode=coverage`: 확인할 사실의 선행 보도를 ChatGPT 웹 검색으로 찾는다(`C1…`). 구글 뉴스를 12-18부터 못 쓰는 빈자리 보완이고 `news_check`(네이버·빙·[단독] 색인)를 대신하지 않는다. 모델이 적은 기사 주소가 실제 검색 결과(인용·검색 결과 주소)에 있었는지 `〔검색 결과에 있음/없음〕`으로 붙인다.
+- `mode=verdict`: Claude가 원자료로 다시 확인한 뒤 후보마다 맞음(실제 오류·실제 선행 기사)·헛짚음·이미 잡음(Claude가 이미 알던 것)을 남긴다. `mode=status`(기본, 밖으로 안 보냄): 키 설정·오늘 사용량·최근 14일 적중률(맞음/판정)·판정 안 한 후보.
+- 다른 AI의 답은 후보일 뿐 판정이 아니다. 기자에게는 Claude가 원자료로 확인한 것만 알린다. 출고 전 [단독] 초안은 기자가 보내라고 할 때만 보낸다.
+- 보낸 글·배경은 저장하지 않는다(해시 앞 12자·글자 수만). 기록(`cross-check-log`, 비공개 저장소, 최근 300번)에는 후보의 짧은 인용·설명, 찾은 기사 주소, 토큰·추정 비용·상태만 둔다. OpenAI에는 `store: false`(응답 저장 끔 — 기본값은 저장, 30일 이상).
+- 실패 구분: 키 없음=미설정, HTTP 오류·시간 초과(ChatGPT 90초·제미나이 60초)·하루 상한·형식 어긋남(JSON 아님·응답 잘림)·차단=미확인. 어느 것도 '문제 0건'으로 적지 않는다. 한쪽만 실패하면 나머지 결과는 보이고, 모두 실패하면 도구 오류로 돌려준다. 추론 세기(`reasoning.effort`)를 거절하는 모델이면 빼고 한 번만 다시 보낸다.
+- 하루(한국 날짜) 상한 `CROSS_CHECK_DAILY_MAX`(기본 30, 모델 호출 1번=1), 한 번에 글 2만 자. 모델은 워커 변수 `OPENAI_MODEL`(기본 gpt-6.2-sol)·`OPENAI_COVERAGE_MODEL`(기본 gpt-6.1-terra)·`GEMINI_MODEL`(기본 gemini-3.8-flash)로 바꾼다.
+- 추정 비용(2027-01-02 공식 가격표, 100만 토큰당 입력/출력): gpt-6.2-sol $2/$10, gpt-6.1-terra $1/$5, gemini-3.8-flash $1.50/$7.50, OpenAI 웹 검색 1번 $0.01(검색 본문 토큰은 입력 토큰에 포함). 결과에 호출마다 토큰·추정 비용을 적는다.
+- 제미나이 구글 검색 근거(Grounding)는 쓰지 않는다(01-03 약관 확인): 근거 결과는 검색 추천과 함께 원형 그대로 입력한 사용자에게만 보여야 하고, 분석·저장·링크로 긁을 페이지 찾기가 금지되며, 보낸 글을 구글이 30일 보관한다 — Claude가 결과를 읽고 기사 주소를 여는 이 도구의 쓰임과 맞지 않는다. OpenAI 웹 검색은 결과를 보여 줄 때 인용을 눈에 띄는 링크로 달라는 조건이라 결과에 인용 주소를 그대로 싣는다.
+- 설정(기자가 할 일):
+  1. 제미나이: Google AI Studio → API Keys → Create API key, 같은 화면 Billing Tier의 Set up billing으로 결제 등록(선불 최소 $5, Spend 화면에서 월 지출 상한). 무료 등급은 보낸 글을 구글이 제품 개선에 쓸 수 있어 출고 전 기사를 보내면 안 된다.
+  2. ChatGPT: platform.openai.com → Billing에서 선불 크레딧(1년 뒤 만료·환불 안 됨) → API keys → Create new secret key(만들 때 한 번만 보임). ChatGPT 구독과 결제가 따로다.
+  3. Cloudflare 대시보드 → Workers & Pages → seoul-reporting-radar → Settings → Variables and Secrets → Add → Secret `GEMINI_API_KEY`·`OPENAI_API_KEY` → Deploy. 비밀값 저장 뒤에는 `cross_check`(status)로 '설정됨'과 최신 코드 배포를 확인한다(11-01 대시보드 저장이 예전 버전을 다시 배포한 적 있음).
 
 ## 출입처 외신(radar_today 안, 기자 전용 감시 24번째)
 
