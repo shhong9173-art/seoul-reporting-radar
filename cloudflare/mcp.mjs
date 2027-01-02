@@ -15,6 +15,7 @@ import { radarToday } from './digest.mjs';
 import { scoopDesk } from './desk.mjs';
 import { annotateHandled, loadLedger } from './handled.mjs';
 import { BROWSER_CITIES, BROWSER_LABOR, BROWSER_PAGES, VIAS, browserUploadKey, localNoticeSubmit } from './local_browser.mjs';
+import { CC_DAILY_MAX, CC_MODES, CC_PROVIDERS, CC_TEXT_MAX, CC_VERDICTS, crossCheck } from './cross_check.mjs';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_INFO = { name: 'seoul-reporting-radar', title: '산업부 취재 레이더', version: '1.0.0' };
@@ -28,6 +29,7 @@ const INSTRUCTIONS = [
   '조회 실패·미설정·일부 성공은 0건이 아니라 미확인. 색인 0건은 미보도 증거가 아님. 단계(공개 원자료 추적/취재 단서·단독 미확정/단독 후보)를 올리지 않음.',
   '추천 심사에는 기자 전용 원문·보도 조회의 검증 기록 ID가 필요하다. facts는 원문 직접 인용, 게시일은 명시된 공개일만. 오래된 원문·검색된 기사·파생 계산은 추가 확인 전 조사대기다.',
   '최종 단독 판단은 기자가 한다. 관계자 발언을 만들지 않는다.',
+  '다른 AI 교차 확인 cross_check(기자 전용, 01-03): 기사 완성본 마지막 점검(review)·보도 대조 보강(coverage)에 쓴다. ChatGPT·제미나이의 지적은 후보일 뿐 — 원자료로 다시 확인한 것만 반영하고, 확인 뒤 verdict로 맞음·헛짚음·이미 잡음을 남긴다. 출고 전 [단독] 초안은 기자가 보내라고 할 때만 보낸다.',
   '후보 보고 형식(후보마다): 잡힌 사실(원문에 적힌 것만, 날짜·수치 그대로) / 기사 가치(지금 왜, 무엇이 새로운가, 약점) / 확인 질문(회사에 물을 2~3개, 공개자료로 답할 수 있는 건 먼저 찾아본 뒤 남는 것만) / 원문(URL·접수번호·게시일·열람일) / 판단(추천·취재 착수·보류·접음과 이유).',
   '후보마다 붙일 것: 보도 대조(채널별 결과·질의·선행 기사) / 검증 상태(원문 확인·원문 미확인·회사 확인 필요·외부 자료 정정 — 다른 시스템·자료·제보의 주장이 원문과 다르면 무엇이 다른지).',
 ].join('\n');
@@ -237,6 +239,17 @@ export const TOOLS = [
   { name: 'candidate_weekly_review', access: 'private', handler: weeklyReview,
     description: '주간 품질 점검: 최근 N일 판정(씀·킬·보류·봤음)을 감시별·종류별(DART는 공시 종류)·판정 때 등급별로 묶고, 킬이 몰린 묶음·일상(B)/C로 내렸는데 쓴 항목을 점검 후보로 표시. 끝에 자동 대조: 기자(홍성효)가 쓴 아이뉴스24 출입처 기사마다 레이더가 먼저 잡은 항목이 있었는지(감시별). 가중치는 자동으로 바꾸지 않는다.',
     inputSchema: obj({ days: int('최근 N일(기본 7, 최대 60)', 1, 60) }) },
+  { name: 'cross_check', access: 'private', handler: crossCheck,
+    description: `다른 AI 교차 확인(01-03, 기자 요청 — Claude가 팀장, ChatGPT·제미나이는 보조): mode=review 기사 초안을 ChatGPT(웹 검색)·제미나이(검색 없음)에 보내 사실 오류 후보(숫자·날짜·이름·최신 사실·모순·단정·출처)를 받는다. mode=coverage 확인할 사실의 선행 보도를 ChatGPT 웹 검색으로 찾는다(구글 뉴스를 12-18부터 못 쓰는 빈자리 보완 — news_check와 함께, 인용 링크를 그대로 보인다). mode=verdict 후보마다 ${CC_VERDICTS.join('·')} 기록, mode=status(기본) 키 설정·오늘 사용량·적중률(밖으로 안 보냄). 결과는 후보일 뿐 판정이 아니다 — 원자료로 다시 확인한 것만 기자에게 알린다. 보낸 글은 저장하지 않고(해시·글자 수만), OpenAI에는 store=false. 제미나이 구글 검색 근거는 약관(원형 그대로 표시·분석 금지·30일 보관) 때문에 안 쓴다. 키(OPENAI_API_KEY·GEMINI_API_KEY)가 없으면 미설정, 실패·시간 초과·하루 상한(CROSS_CHECK_DAILY_MAX, 기본 ${CC_DAILY_MAX}회)은 미확인.`,
+    inputSchema: obj({ mode: { type: 'string', enum: CC_MODES, description: 'status(기본)·review(기사 검토)·coverage(선행 보도 찾기)·verdict(후보 판정 기록)' },
+      text: str(`review: 기사 전문(제목 포함, ${CC_TEXT_MAX}자까지) · coverage: 확인할 사실 한두 문장(회사·사건·수치 — 예: 현대차 수소버스 2642대 무상수리)`),
+      context: str('선택: 원자료 요약·사실관계(3천 자까지) — 검토 기준으로 같이 보낸다'),
+      provider: { type: 'string', enum: CC_PROVIDERS, description: 'review만: both(기본, 키 있는 쪽 모두)·openai·gemini. coverage는 ChatGPT만' },
+      search: bool('review에서 ChatGPT 웹 검색(기본 true). false면 글만 본다(싸고 빠름)'),
+      days: int('coverage: 최근 N일(기본 365) · status: 통계 기간(기본 14일)', 1, 3650),
+      check_id: str('verdict: 확인 번호(cc-…)'),
+      verdicts: { type: 'array', maxItems: 40, description: 'verdict: 후보마다 맞음(실제 오류·실제 선행 기사)·헛짚음(틀린 지적·다른 사건·없는 기사)·이미 잡음(Claude가 이미 알던 것)',
+        items: obj({ item: str('후보 번호(O1·G2·C1 …)'), verdict: { type: 'string', enum: CC_VERDICTS }, note: str('한 줄(선택)') }, ['item', 'verdict']) } }) },
 ];
 
 // 구역 도구는 '지금 상태'를 보여 줘서 기자가 이미 처리한 건(답변 대기 중인 OSHA 점검, 접은 무역구제 사건)이 볼 때마다 다시 나온다(11-13).
