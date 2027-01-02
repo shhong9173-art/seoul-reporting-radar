@@ -13,6 +13,8 @@ REVIEW = "\n".join([
     "[gpt-oss · gpt-oss-120b · 무료·검색 없음] 정상 — 후보 3건 · 21초 · 입력 900/출력 1,800 토큰 · 무료 · 약 151뉴런",
     'OS1 (숫자·높음) "비밀후보글-찍으면안됨"',
     "   → 12만대는 10만대보다 20% 많다",
+    'OS2 (날짜·중간) "비밀후보글2"',
+    'OS3 (단정·낮음) "비밀후보글3"',
     "",
     "[Gemma · gemma-4-26b-a4b-it · 무료·검색 없음] 이 계정에서 못 쓰는 모델(gemma-4-26b-a4b-it) — 이 AI의 검토는 미확인",
     "",
@@ -68,6 +70,8 @@ class ProbeTest(unittest.TestCase):
         self.assertIn("오늘 호출 2/30회 · 이번 비용 0원", log)
         self.assertIn("cross_check 약 151/3,000뉴런", log)
         self.assertIn("전체 21.5초", log)
+        self.assertIn("gpt-oss 후보 종류 숫자·높음, 날짜·중간, 단정·낮음 — 심어 둔 틀린 곳 종류(숫자·날짜·모순) 2/3(종류만 견줌, 내용 확인 아님)", log)
+        self.assertNotIn("Gemma 후보 종류", log)
         self.assertNotIn("비밀후보글", log)
         self.assertNotIn("비밀통계", log)
         self.assertNotIn(TOKEN, log)

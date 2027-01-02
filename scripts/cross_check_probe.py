@@ -23,6 +23,11 @@ SAMPLE = (
     "회사는 2027년 1월 1일 목요일 신차 '한빛 S'를 출시했다. 같은 자료에서 회사는 지난해 국내 판매가 전년보다 줄었다고 설명했다."
 )
 HEAD = re.compile(r"^\[(?:gpt-oss|Gemma|ChatGPT|제미나이) · ")
+# 후보 줄 'OS1 (숫자·높음) "…"' — 번호와 괄호 안 종류·확신만 읽는다(인용·설명 글은 찍지 않는다)
+ITEM = re.compile(r"^(OS|GM|O|G)\d+ \(([^)·]+)·([^)]+)\)")
+PREFIX = {"OS": "gpt-oss", "GM": "Gemma", "O": "ChatGPT", "G": "제미나이"}
+# SAMPLE에 심어 둔 틀린 곳의 종류: 증감률(12만대/10만대는 20%)·요일(2027-01-01은 금요일)·앞뒤 모순(늘었다/줄었다)
+PLANTED = ("숫자", "날짜", "모순")
 
 
 def _text(res):
@@ -48,6 +53,14 @@ def probe(post, env, out=print, clock=time.time):
     for line in heads + usage:
         out(f"::notice title=cross-check-probe::{line[:300]}")
     out(f"::notice title=cross-check-probe::전체 {secs}초 · 도구 오류 표시 {bool(res.get('isError'))}")
+    kinds = {}
+    for line in lines:
+        m = ITEM.match(line)
+        if m:
+            kinds.setdefault(PREFIX[m.group(1)], []).append(f"{m.group(2)}·{m.group(3)}")
+    for who, got in kinds.items():
+        hit = sum(1 for k in PLANTED if any(g.startswith(k + "·") for g in got))
+        out(f"::notice title=cross-check-kinds::{who} 후보 종류 {', '.join(got)} — 심어 둔 틀린 곳 종류(숫자·날짜·모순) {hit}/3(종류만 견줌, 내용 확인 아님)")
     status, _ = rpc(post, token, "tools/call", {"name": "cross_check", "arguments": {"mode": "status"}}, 2)
     for line in _text(status).splitlines():
         if line.startswith(("무료 모델", "무료 한도", "오늘 호출")):
