@@ -100,7 +100,7 @@ export const llmText = (r) => (typeof r?.response === 'string' ? r.response
 
 // 12-18: 이 계정에서 쓸 수 없는 모델(5018 'This account is not allowed to access' · 5035 유료 요금제 전용)은 이 작업자(isolate)가 살아 있는 동안
 // 다시 부르지 않는다(gemma-3-12b-it가 글마다 5018). 한도 소진(4006)은 모델 탓이 아니라 여기 넣지 않는다
-const NO_ACCESS = /\b50(18|35)\b|not allowed to access|requires? (the )?workers paid/i;
+export const NO_ACCESS = /\b50(18|35)\b|not allowed to access|requires? (the )?workers paid/i;
 const noAccess = new Set();
 
 // 12-18: Workers AI 사용량 눈금 — 무료 하루 한도(10,000 neurons)가 언제·어디에 쓰이는지 몰랐다(12-17 밤 소진, 12-18 13:25 잠깐 풀린 뒤 14:11 다시 소진).
@@ -111,6 +111,10 @@ export const NEURONS_PER_M = {   // [입력, 출력] neurons per M tokens — de
   'llama-3.3-70b-instruct-fp8-fast': [26668, 204805],
   'llama-3.1-8b-instruct': [25608, 75147],
   'm2m100-1.2b': [31050, 31050],
+  // 01-03: 다른 AI 교차 확인(cross_check.mjs)의 무료 모델 — 같은 가격표(2027-01-02 확인)
+  'gpt-oss-120b': [31818, 68182],
+  'gpt-oss-20b': [18182, 27273],
+  'gemma-4-26b-a4b-it': [9091, 27273],
 };
 export const approxTokens = (s) => {
   const t = String(s ?? '');

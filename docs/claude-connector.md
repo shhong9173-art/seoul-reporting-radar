@@ -71,21 +71,22 @@
 
 ## 다른 AI 교차 확인(`cross_check`, 2027-01-03)
 
-기자 요청(01-02~03 "ChatGPT·제미나이를 Claude와 연결하고 싶다 — Claude가 팀장"). Claude 앱에는 두 회사의 공식 커넥터가 없어(커넥터 목록의 'Gemini'는 같은 이름의 암호화폐 거래소) 레이더 워커가 두 API를 부른다. 코드 `cloudflare/cross_check.mjs`, 시험 `tests/test_cross_check.mjs`(가짜 응답).
+기자 요청(01-02~03 "ChatGPT·제미나이를 Claude와 연결하고 싶다 — Claude가 팀장" → 01-03 "무료로 할 수 있는 방법이 필요"). Claude 앱에는 두 회사의 공식 커넥터가 없어(커넥터 목록의 'Gemini'는 같은 이름의 암호화폐 거래소) 레이더 워커가 다른 AI를 부른다. 코드 `cloudflare/cross_check.mjs`, 시험 `tests/test_cross_check.mjs`(가짜 응답).
 
-- `mode=review`: 기사 초안을 ChatGPT(Responses API, 웹 검색)와 제미나이(generateContent, 검색 없음)에 나란히 보내 사실 오류 후보(숫자·날짜·이름·최신 사실·모순·단정·출처)를 JSON으로 받는다. 후보 번호는 ChatGPT `O1…`, 제미나이 `G1…`.
-- `mode=coverage`: 확인할 사실의 선행 보도를 ChatGPT 웹 검색으로 찾는다(`C1…`). 구글 뉴스를 12-18부터 못 쓰는 빈자리 보완이고 `news_check`(네이버·빙·[단독] 색인)를 대신하지 않는다. 모델이 적은 기사 주소가 실제 검색 결과(인용·검색 결과 주소)에 있었는지 `〔검색 결과에 있음/없음〕`으로 붙인다.
-- `mode=verdict`: Claude가 원자료로 다시 확인한 뒤 후보마다 맞음(실제 오류·실제 선행 기사)·헛짚음·이미 잡음(Claude가 이미 알던 것)을 남긴다. `mode=status`(기본, 밖으로 안 보냄): 키 설정·오늘 사용량·최근 14일 적중률(맞음/판정)·판정 안 한 후보.
+- 무료(기본, 01-03): 워커에 이미 붙은 Workers AI(바인딩 `AI`)의 공개 모델 둘 — OpenAI가 공개한 `@cf/openai/gpt-oss-120b`(후보 번호 `OS1…`)와 구글이 공개한 `@cf/google/gemma-4-26b-a4b-it`(`GM1…`). 키·결제·새 계정이 필요 없다. 이 계정에서 못 쓰는 모델(5018·5035 — 12-18 gemma-3-12b-it가 그랬다)이면 줄의 다음 모델(gpt-oss-20b, Llama 4 Scout)로 한 번 넘어가고 결과에 밝힌다. 워커 변수 `WORKERS_OSS_MODEL`·`WORKERS_GEMMA_MODEL`(`@cf/…` 꼴)로 첫 모델을 바꾼다. 웹 검색이 없고 ChatGPT·제미나이 본체보다 약하다 — 계산·날짜·앞뒤 모순·단정 근거를 주로 본다.
+- Cloudflare는 Workers AI에 보낸 글로 모델을 학습시키지 않고 응답 뒤 남기지 않는다고 밝힌다(Workers AI 데이터 사용 문서, 01-03 확인).
+- 무료 하루 한도(10,000뉴런, 00:00 UTC=09:00 KST에 다시 참)는 외신 번역과 나눠 쓴다(12-17·18 번역이 한도를 바닥낸 적 있음). 무료 모델은 오늘 `cross_check` 몫 `CROSS_CHECK_NEURONS_MAX`(기본 3,000뉴런)와, 레이더 전체가 10,000에서 번역 몫 `CROSS_CHECK_NEURONS_RESERVE`(기본 3,000)를 뺀 선을 넘을 것 같으면(이번 어림 포함) 보내지 않는다. 쓴 양은 외신 번역과 같은 눈금(`ai_use`, 종류 `cross_check`)에 더해 radar_health 'Workers AI 사용' 줄에도 보인다. 요율은 `translate.mjs NEURONS_PER_M`(gpt-oss-120b 31,818/68,182 · gemma-4-26b-a4b-it 9,091/27,273, 100만 토큰당 입력/출력).
+- 키를 넣으면(선택): ChatGPT(Responses API, 웹 검색, 유료 — 새 API 계정은 선불)·제미나이(generateContent, 검색 없음). 제미나이 무료 등급 키도 되지만 보낸 글을 구글이 제품 개선에 쓴다(가격표 'Used to improve our products: Yes') — 도구는 등급을 모르므로 결과에 경고를 붙이고, 출고 전 기사를 보낼지는 기자가 정한다.
+- `mode=review`의 `provider`: `auto`(기본 — 무료 모델 둘 + 키 있는 유료 AI, 키 없는 유료 AI는 '키 없음(유료·선택)'으로만 적음)·`free`(무료 모델만)·`both`(ChatGPT·제미나이)·`openai`·`gemini`.
+- `mode=coverage`: 확인할 사실의 선행 보도를 ChatGPT 웹 검색으로 찾는다(`C1…`, ChatGPT 키가 있을 때만). 무료로는 `news_check`(네이버·빙·[단독] 색인)를 쓴다 — 무료 모델로 보도 대조를 하지 않는다. 모델이 적은 주소가 실제 검색 결과에 있었는지 `〔검색 결과에 있음/없음〕`을 붙인다.
+- `mode=verdict`: Claude가 원자료로 다시 확인한 뒤 후보마다 맞음(실제 오류·실제 선행 기사)·헛짚음·이미 잡음(Claude가 이미 알던 것)을 남긴다. `mode=status`(기본, 밖으로 안 보냄): 무료 모델·무료 한도 사용량·키·오늘 호출 수·최근 14일 적중률(맞음/판정)·판정 안 한 후보.
 - 다른 AI의 답은 후보일 뿐 판정이 아니다. 기자에게는 Claude가 원자료로 확인한 것만 알린다. 출고 전 [단독] 초안은 기자가 보내라고 할 때만 보낸다.
-- 보낸 글·배경은 저장하지 않는다(해시 앞 12자·글자 수만). 기록(`cross-check-log`, 비공개 저장소, 최근 300번)에는 후보의 짧은 인용·설명, 찾은 기사 주소, 토큰·추정 비용·상태만 둔다. OpenAI에는 `store: false`(응답 저장 끔 — 기본값은 저장, 30일 이상).
-- 실패 구분: 키 없음=미설정, HTTP 오류·시간 초과(ChatGPT 90초·제미나이 60초)·하루 상한·형식 어긋남(JSON 아님·응답 잘림)·차단=미확인. 어느 것도 '문제 0건'으로 적지 않는다. 한쪽만 실패하면 나머지 결과는 보이고, 모두 실패하면 도구 오류로 돌려준다. 추론 세기(`reasoning.effort`)를 거절하는 모델이면 빼고 한 번만 다시 보낸다.
-- 하루(한국 날짜) 상한 `CROSS_CHECK_DAILY_MAX`(기본 30, 모델 호출 1번=1), 한 번에 글 2만 자. 모델은 워커 변수 `OPENAI_MODEL`(기본 gpt-6.2-sol)·`OPENAI_COVERAGE_MODEL`(기본 gpt-6.1-terra)·`GEMINI_MODEL`(기본 gemini-3.8-flash)로 바꾼다.
-- 추정 비용(2027-01-02 공식 가격표, 100만 토큰당 입력/출력): gpt-6.2-sol $2/$10, gpt-6.1-terra $1/$5, gemini-3.8-flash $1.50/$7.50, OpenAI 웹 검색 1번 $0.01(검색 본문 토큰은 입력 토큰에 포함). 결과에 호출마다 토큰·추정 비용을 적는다.
-- 제미나이 구글 검색 근거(Grounding)는 쓰지 않는다(01-03 약관 확인): 근거 결과는 검색 추천과 함께 원형 그대로 입력한 사용자에게만 보여야 하고, 분석·저장·링크로 긁을 페이지 찾기가 금지되며, 보낸 글을 구글이 30일 보관한다 — Claude가 결과를 읽고 기사 주소를 여는 이 도구의 쓰임과 맞지 않는다. OpenAI 웹 검색은 결과를 보여 줄 때 인용을 눈에 띄는 링크로 달라는 조건이라 결과에 인용 주소를 그대로 싣는다.
-- 설정(기자가 할 일):
-  1. 제미나이: Google AI Studio → API Keys → Create API key, 같은 화면 Billing Tier의 Set up billing으로 결제 등록(선불 최소 $5, Spend 화면에서 월 지출 상한). 무료 등급은 보낸 글을 구글이 제품 개선에 쓸 수 있어 출고 전 기사를 보내면 안 된다.
-  2. ChatGPT: platform.openai.com → Billing에서 선불 크레딧(1년 뒤 만료·환불 안 됨) → API keys → Create new secret key(만들 때 한 번만 보임). ChatGPT 구독과 결제가 따로다.
-  3. Cloudflare 대시보드 → Workers & Pages → seoul-reporting-radar → Settings → Variables and Secrets → Add → Secret `GEMINI_API_KEY`·`OPENAI_API_KEY` → Deploy. 비밀값 저장 뒤에는 `cross_check`(status)로 '설정됨'과 최신 코드 배포를 확인한다(11-01 대시보드 저장이 예전 버전을 다시 배포한 적 있음).
+- 보낸 글·배경은 저장하지 않는다(해시 앞 12자·글자 수만). 기록(`cross-check-log`, 비공개 저장소, 최근 300번)에는 후보의 짧은 인용·설명, 찾은 기사 주소, 토큰·추정 비용·뉴런·상태만 둔다. OpenAI에는 `store: false`.
+- 실패 구분: 키·바인딩 없음=미설정, HTTP 오류·시간 초과(ChatGPT 90초·제미나이 60초·무료 모델 70초)·하루 상한·무료 한도 소진(4006)·무료 몫 초과·형식 어긋남(JSON 아님·응답 잘림)·차단=미확인. 어느 것도 '문제 0건'으로 적지 않는다. 한쪽만 실패하면 나머지 결과는 보이고, 모두 실패하면 도구 오류로 돌려준다.
+- 하루(한국 날짜) 모델 호출 상한 `CROSS_CHECK_DAILY_MAX`(기본 30, 모델 호출 1번=1), 한 번에 글 2만 자. 유료 모델은 `OPENAI_MODEL`(기본 gpt-6.2-sol)·`OPENAI_COVERAGE_MODEL`(기본 gpt-6.1-terra)·`GEMINI_MODEL`(기본 gemini-3.8-flash). 유료 추정 비용(2027-01-02 가격표, 100만 토큰당 입력/출력): gpt-6.2-sol $2/$10, gpt-6.1-terra $1/$5, gemini-3.8-flash $1.50/$7.50, OpenAI 웹 검색 1번 $0.01.
+- 제미나이 구글 검색 근거(Grounding)는 쓰지 않는다(01-03 약관 확인): 근거 결과는 검색 추천과 함께 원형 그대로 입력한 사용자에게만 보여야 하고, 분석·캐시·링크로 긁을 페이지 찾기가 금지되며, 보낸 글을 구글이 30일 보관한다. 무료 등급에는 검색 근거가 아예 없다. OpenAI 웹 검색은 결과를 보여 줄 때 인용을 눈에 띄는 링크로 달라는 조건이라 결과에 인용 주소를 그대로 싣는다.
+- 배포 뒤 실제 호출 점검: GitHub Actions `교차 확인 무료 모델 점검`(`cross-check-probe.yml`, 수동 실행만 — 한 번에 약 300뉴런)이 가상 기사(일부러 증감률·요일·앞뒤 모순을 틀림) 한 편을 `provider=free`·`probe=true`로 보낸다. 로그에는 결과 머리 줄(모델·상태·후보 수·시간·토큰·뉴런)과 사용량 줄만 남기고 후보 글은 찍지 않는다. `probe=true` 기록은 사용량엔 들어가고 적중률·미판정 목록에선 빠진다.
+- 유료 설정(기자가 고를 때만): 제미나이는 Google AI Studio → API Keys → Create API key(01-03 기준 새 키는 Gemini API 전용 'auth key'), 유료로 쓰려면 Billing Tier의 Set up billing. ChatGPT는 platform.openai.com → Billing 선불 크레딧 → API keys → Create new secret key. Cloudflare 대시보드 → Workers & Pages → seoul-reporting-radar → Settings → Variables and Secrets → Secret `GEMINI_API_KEY`·`OPENAI_API_KEY` → Deploy. 저장 뒤 `cross_check`(status)로 '설정됨'과 최신 코드 배포를 확인한다(11-01 대시보드 저장이 예전 버전을 다시 배포한 적 있음).
 
 ## 출입처 외신(radar_today 안, 기자 전용 감시 24번째)
 
